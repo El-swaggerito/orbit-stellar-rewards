@@ -10,7 +10,7 @@ const c=config();
 if((process.env.ASSISTANT_PROVIDER||'openai_compatible')!=='openai_compatible')throw Error('Use openai_compatible for live verification');
 const provider=selectModel(process.env);
 if(!provider)throw Error('Set LLM_API_KEY and ASSISTANT_MODEL locally first');
-const customer='GBXE7P5XYJEI555XT272N35VXIROLNSCEXQ3EEAGNVCAHWJT6ADVAELC';
+const customer='GBTXP6XICSRCHLCBSF252SWIA4YFNKW2MAVUYGJKDMVSWUGPRYKUMHP4';
 const store=new ShopStore('data/orders/'+c.CAMPAIGN_CONTRACT_ID+'/'+c.CAMPAIGN_ID);
 const rewards=await connect(c);
 let trace=[];

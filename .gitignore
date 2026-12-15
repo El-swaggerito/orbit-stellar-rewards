@@ -10,3 +10,5 @@ coverage/
 web/.next/
 *.tsbuildinfo
 web/.next-shop/
+web/out/
+build/

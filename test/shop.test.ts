@@ -5,7 +5,7 @@ import {join} from 'node:path';
 import {buildApp} from '../src/app.js';
 import {ShopStore} from '../src/orders.js';
 import {tools,type Model,type Block} from '../src/assistant/model.js';
-const address='GBXE7P5XYJEI555XT272N35VXIROLNSCEXQ3EEAGNVCAHWJT6ADVAELC';
+const address='GBTXP6XICSRCHLCBSF252SWIA4YFNKW2MAVUYGJKDMVSWUGPRYKUMHP4';
 const input={customerName:'Ada',customerContact:'ada@example.test',items:[{id:'jollof',quantity:2}]};
 const call=(name:string,input:unknown={}):Block=>({type:'tool_use',id:name,name,input});
 const text=(text:string):Block=>({type:'text',text});
