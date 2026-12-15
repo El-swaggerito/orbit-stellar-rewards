@@ -9,3 +9,4 @@ coverage/
 .DS_Store
 web/.next/
 *.tsbuildinfo
+web/.next-shop/

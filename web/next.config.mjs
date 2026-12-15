@@ -1,1 +1,1 @@
-export default { devIndicators:false, poweredByHeader:false, outputFileTracingRoot:process.cwd() };
+export default { distDir:'.next-shop',devIndicators:false, poweredByHeader:false, outputFileTracingRoot:process.cwd() };
