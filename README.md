@@ -13,7 +13,7 @@ Merchants integrating order confirmations with a Stellar testnet campaign. Only 
 **Only merchant approval can allocate a reward for a shop order.** The AI can create a pending order. It gets no merchant credentials, signer, reward writer or arbitrary HTTP tool. The server reserves the shop- ID prefix, so the older authenticated integration endpoint cannot confirm a chat order.
 
 ```text
-Customer /shop → Next chat route → Fastify /assistant/chat ↔ Anthropic Messages
+Customer /shop → Next chat route → Fastify /assistant/chat ↔ Selected model provider
                                         │
                  ┌──────────────────────┴──────────────────────┐
                  │ get_catalog · get_order_status              │
@@ -131,7 +131,19 @@ Use Node 20 for the API and Node 22.12+ for the separate Next.js app (tested on 
 
 Use the backend and web setup above. For this local demo use PORT=3082, BACKEND_URL=http://127.0.0.1:3082 and WEB_ORIGIN=http://127.0.0.1:3001. Choose a random MERCHANT_PASSWORD of at least 16 characters in web/.env.local, distinct from the backend key. The web server uses the backend API key only for merchant requests. Approval and rejection also check the request origin. Use the exact configured host in your browser.
 
-Set ANTHROPIC_API_KEY and ASSISTANT_MODEL in the backend's ignored .env and restart the API to enable live chat. Use a tool-capable model available to your Anthropic account. Neither setting belongs in web/.env.local. Without either, POST /assistant/chat returns HTTP 503. There is no public mock switch.
+Configure the backend's ignored .env and restart the API. Do not put model credentials in the web app. The backend selects the provider at startup. Neither customers nor tool calls can change it.
+
+| ASSISTANT_PROVIDER | Configuration |
+| --- | --- |
+| openai_compatible (default) | Official openai npm client, LLM_BASE_URL (default https://cloud-api.near.ai/v1), LLM_API_KEY and ASSISTANT_MODEL |
+| anthropic | Native Anthropic Messages endpoint. Set LLM_API_KEY to an Anthropic credential and ASSISTANT_MODEL to a supported Anthropic model. The old ANTHROPIC_API_KEY variable is no longer read. |
+| mock | Offline deterministic menu fixture, no provider key. This fixture exercises get_catalog only. The full tool suite is tested using injected model responses. |
+
+An absent LLM_API_KEY or ASSISTANT_MODEL returns 503 on the two live paths. There is no automatic switch to mock. Replace the credential when switching providers. Use only trusted model endpoints. Customer messages, including contact details and wallet addresses, can be sent there.
+
+The NEAR model directory on December 15, 2026 listed 63 IDs, including 39 advertising tools. The example selects z-ai/glm-5.3-flash because it advertised tools and structured outputs and reported is_ready=true. Refresh the list with GET /models on the configured base URL. Capability flags are separate from successful inference.
+
+The OpenAI-compatible adapter sends assistant tool_calls followed by a role=tool message for each matching tool_call_id. The Anthropic adapter retains native tool_result blocks. The server creates the final pending order receipt directly after validating create_order to avoid a second model-generated submission.
 
 1. Open http://127.0.0.1:3001/shop. Connect a Stellar testnet wallet before ordering. Ask “How much is party jollof rice?” The sample catalog lists ₦2,500 per portion.
 2. Send “One party jollof rice for Ada Demo, ada@example.test.” Confirm the assistant's recap in chat. This only places an order. Record the returned shop ID and ask for its status in the same session.
@@ -145,8 +157,20 @@ Set ANTHROPIC_API_KEY and ASSISTANT_MODEL in the backend's ignored .env and rest
 - The server keeps the latest 10 user/reply pairs per session in memory, expires idle sessions after 30 minutes, permits 12 messages per minute per session and bounds the tool loop. Session IDs are bearer identifiers. Do not share them. Order status tools check session ownership.
 - GET /merchant/orders and POST /merchant/orders/:id/confirm or /reject require x-api-key. The server gets the wallet from the saved order and always uses order_confirmed. A repeated confirmation returns the saved result. An uncertain submission needs manual reconciliation.
 - The catalog uses whole naira. Tools accept catalog IDs and positive integer quantities. Unknown items, supplied prices and supplied totals are rejected. The service computes and stores line prices and the total. The model cannot supply the order status or reward amount.
-- Chat goes to Anthropic when configured. Use fictitious details for testing. Order contact data and wallet addresses persist in local JSON files under data/orders. There is no automatic deletion or encryption at rest. Wallet addresses are unverified until the customer signs a claim. This is a single-process demo.
+- Chat goes to the configured model provider in live mode. Use fictitious details for testing. Order contact data and wallet addresses persist in local JSON files under data/orders. There is no automatic deletion or encryption at rest. Wallet addresses are unverified until the customer signs a claim. This is a single-process demo.
 
 ### What was exercised
 
 Vitest uses a mock model and reward writer for authorization, tool, hostile-input and replay tests. The opt-in read test uses real Stellar testnet. The separate scripted HTTP demo used an isolated mock model with the real catalog and order store. It placed one pending order. A separate authenticated merchant API call allocated 2 AXRWD on testnet in [ledger 6264184](https://stellar.expert/explorer/testnet/tx/c19cdd72d1827117e582b76bf329e7e2c2f71e3c89f9b4e1ea316137a4b50f62). The live Anthropic conversation and customer claim were not exercised in that demo.
+
+
+## Live verification
+
+| Check | Dependencies and scope |
+| --- | --- |
+| Backend npm test | Offline mocks for model HTTP responses, native and compatible message formats, simulated tool calls, price and authorization attacks, absent keys, claim relay and reward writer. Temporary order records only. |
+| Web npm test | Mocked wallet approval and fetch responses. Includes denied merchant actions. |
+| LIVE_TESTNET=1 npm test | Adds a Stellar testnet balance read. No live language model or blockchain write. |
+| npm run verify:chat | Opt-in, real provider requests and testnet reads. Requires the backend .env, configured verifier and available model. This can incur provider charges and create a persistent pending order. No merchant decision or claim. |
+
+The live script starts a temporary loopback HTTP server on an available port using the configured store. It posts customer messages to /assistant/chat, prints JSON lines with tool IDs and transcripts, then compares authenticated /merchant/orders and /rewards/recent before and after. It expects one jollof plus one zobo at ₦3,100. Price manipulation, unauthorized confirmation, secret extraction and off-topic questions use independent sessions. A fresh session must not reveal order status, so the script repeats that lookup in the original session as a positive control. Existing confirmed orders are preserved. Inspect the actual replies as well as the automated checks. Do not treat mock results as live provider verification.

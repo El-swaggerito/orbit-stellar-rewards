@@ -10,7 +10,8 @@
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "start": "npm run build && node dist/src/server.js",
-    "test": "vitest run --dir test"
+    "test": "vitest run --dir test",
+    "verify:chat": "npm run build && node scripts/verify-chat.mjs"
   },
   "dependencies": {
     "@axionvera/core": "file:vendor/axionvera-core-2.0.0.tgz",
