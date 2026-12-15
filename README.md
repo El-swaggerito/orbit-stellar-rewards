@@ -2,7 +2,7 @@
 
 ## What it does
 
-A Fastify backend allocates a fixed campaign reward to a Stellar customer when a trusted order system confirms a milestone. The customer still needs to claim the reward separately. Amounts in API responses are decimal AXRWD strings, with seven decimals on-chain.
+A Fastify backend allocates a fixed campaign reward to a Stellar customer when a trusted order system confirms a milestone. Customers can claim their balance in the companion wallet app. Amounts in API responses are decimal AXRWD strings, with seven decimals on-chain.
 
 ## Who it's for
 
@@ -34,7 +34,7 @@ Start the configured service with one command:
 npm start
 ```
 
-The command builds TypeScript and serves on http://127.0.0.1:3080. This workspace already has an ignored .env with a randomly generated API key.
+The command builds TypeScript and serves on the configured PORT (3081 in this workspace, 3080 by default). This workspace already has an ignored .env with a randomly generated API key.
 
 | Endpoint | Behavior |
 | --- | --- |
@@ -92,5 +92,15 @@ Stellar testnet, campaign 2. The verified allocation run on December 15, 2026 re
 - Testnet only. Campaign 2 expires January 14, 2027 at 13:46:08 UTC. Contract state may disappear after testnet resets.
 - Keep the data directory on persistent local storage. This is a single-instance service with an in-memory rate limit and a local filesystem supporting hard links. Separate instances without shared state cannot enforce the same order ID across different milestones.
 - There is no automatic reconciliation of pending transactions. Check the stored hash on testnet before any manual recovery. Retrying an identical request will never resubmit a pending transaction.
-- The caller is responsible for checking that the order is genuine. The service does not integrate with a payment processor, manage campaigns, create trustlines or submit claims.
+- The caller is responsible for checking that the order is genuine. The service does not integrate with a payment processor or manage campaigns. Only the customer signs receiving permissions and claims.
 - The CLI signer was used for the live write. The environment signer was exercised offline. The CLI signer runs synchronously and is intended for local development.
+
+## Customer and merchant web app
+
+Use Node 20 for the API and Node 22.12+ for the separate Next.js app (tested on Node 26). Set WEB_ORIGIN to http://127.0.0.1:3000 on the backend. In web/, copy .env.example to .env.local, match BACKEND_URL to the backend port, and set the same API_KEY on both servers. Never prefix the key with NEXT_PUBLIC_. Run `npm ci`, `npm test`, `npm run build`, then `npm start` from web/.
+
+- /claim uses Stellar Wallets Kit on testnet. Use the wallet that owns the rewarded account. If necessary, enable receiving AXRWD first, then approve the claim separately. The customer pays network fees and must have enough test XLM for any additional reserve.
+- /merchant loads totals and the latest 50 local order records through a server-only route. The key stays server-side. There is no merchant login. Keep this app on loopback until you protect the merchant page and its API with authentication. Historical records without timestamps use the file modification time.
+- GET /campaign/summary and /campaigns/summary return decimal token strings and Unix timestamps in seconds. GET /rewards/recent requires x-api-key.
+- POST /claims/prepare accepts customerAddress. It returns a receiving-permission or claim envelope, or nothing_to_claim. POST /claims/submit accepts step and signedXdr. Only an exact prepared transaction with one matching account signature can be relayed. The single-use preparation cache expires in three minutes and is cleared on restart. Multisig and fee-bump envelopes are unsupported. If confirmation times out, check Stellar Expert before retrying.
+- The automated submission tests use local signed fixtures and a mock transport. The optional live test queries rewards only.
