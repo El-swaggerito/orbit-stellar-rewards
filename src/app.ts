@@ -1,3 +1,4 @@
+import {prepareBody,submitBody,type Claims} from './claims.js';
 import Fastify, {type FastifyRequest, type FastifyReply} from 'fastify';
 import cors from '@fastify/cors';
 import rateLimit from '@fastify/rate-limit';
@@ -7,7 +8,7 @@ import type { RewardsService } from './rewards/index.js';
 import { ServiceError } from './rewards/store.js';
 
 const digest = (s: string) => createHash('sha256').update(s).digest();
-export async function buildApp(service: Pick<RewardsService,'confirmOrder'|'getCustomerRewards'|'summary'|'recent'>, apiKey: string, origin = 'http://127.0.0.1:3000') {
+export async function buildApp(service: Pick<RewardsService,'confirmOrder'|'getCustomerRewards'|'summary'|'recent'>, apiKey: string, origin = 'http://127.0.0.1:3000', claims?:Claims) {
   const app = Fastify({bodyLimit: 65536});
   await app.register(cors, {origin:[origin], methods:['GET','POST'], allowedHeaders:['Content-Type','x-api-key']});
   await app.register(rateLimit, {max: 60, timeWindow: '1 minute'});
@@ -38,5 +39,17 @@ export async function buildApp(service: Pick<RewardsService,'confirmOrder'|'getC
     const result = await service.confirmOrder(parsed.data);
     return reply.code(result.status === 'pending' ? 202 : result.status === 'failed' ? 409 : 200).send(result);
   });
+  if (claims) {
+    app.post('/claims/prepare', async (req,reply) => {
+      const parsed = prepareBody.safeParse(req.body);
+      if (!parsed.success) return reply.code(400).send({error:'Invalid customer address'});
+      return claims.prepare(parsed.data.customerAddress);
+    });
+    app.post('/claims/submit', async (req,reply) => {
+      const parsed = submitBody.safeParse(req.body);
+      if (!parsed.success) return reply.code(400).send({error:'Invalid step or signed transaction'});
+      return claims.submit(parsed.data);
+    });
+  }
   return app;
 }

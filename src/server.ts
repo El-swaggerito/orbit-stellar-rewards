@@ -1,3 +1,4 @@
+import { liveClaims } from './claims.js';
 import { buildApp } from './app.js';
 import { config } from './config.js';
 import { connect } from './rewards/index.js';
@@ -5,7 +6,7 @@ import { connect } from './rewards/index.js';
 async function start() {
   const c = config();
   const service = await connect(c);
-  const app = await buildApp(service, c.API_KEY, c.WEB_ORIGIN);
+  const app = await buildApp(service, c.API_KEY, c.WEB_ORIGIN, liveClaims(c));
   console.log('Listening at', await app.listen({host:'127.0.0.1', port:c.PORT}));
   for (const signal of ['SIGINT','SIGTERM']) process.once(signal, () => void app.close());
 }
