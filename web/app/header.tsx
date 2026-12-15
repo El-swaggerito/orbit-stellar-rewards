@@ -1,0 +1,13 @@
+'use client';
+import Link from 'next/link';
+import {usePathname} from 'next/navigation';
+import {Orbit} from 'lucide-react';
+export function Header(){
+  const path=usePathname();
+  return <header><div className="shell">
+    <Link href="/" className="brand"><Orbit size={29} strokeWidth={2.3}/>Orbit</Link>
+    <nav>{[['/claim','My rewards'],['/merchant','Merchant']].map(([href,label])=>
+      <Link key={href} href={href} aria-current={path===href?'page':undefined}>{label}</Link>)}</nav>
+    <span className="network"><i/>Testnet</span>
+  </div></header>;
+}
