@@ -10,6 +10,28 @@ Merchants integrating order confirmations with a Stellar testnet campaign. Only 
 
 ## Architecture
 
+**Only merchant approval can allocate a reward for a shop order.** The AI can create a pending order. It gets no merchant credentials, signer, reward writer or arbitrary HTTP tool. The server reserves the shop- ID prefix, so the older authenticated integration endpoint cannot confirm a chat order.
+
+```text
+Customer /shop → Next chat route → Fastify /assistant/chat ↔ Anthropic Messages
+                                        │
+                 ┌──────────────────────┴──────────────────────┐
+                 │ get_catalog · get_order_status              │
+                 │ get_reward_info (read only) · create_order  │
+                 └──────────────────────┬──────────────────────┘
+                                        ↓
+                            Pending order on disk
+                                        ↑
+Merchant /merchant → authenticated Next route → merchant API (API key)
+                                                  ├─ Reject → no allocation
+                                                  └─ Confirm → rewards service
+                                                               ↓
+                                              Verifier signs → campaign 2
+Customer /claim → wallet signs separately → claim allocated AXRWD
+```
+
+The existing reward pipeline works as follows.
+
 1. Fastify limits each IP to 60 requests per minute. The confirmation route checks the API key and validates the payload with Zod.
 2. The rewards service serializes writes for the verifier account. It uses the order ID as the contract's merchant reference and the customer as the agent.
 3. An interchangeable signer signs prepared testnet XDR using a local Stellar CLI identity or an environment secret. Startup checks the signer address and the campaign's reward token.
@@ -34,7 +56,7 @@ Start the configured service with one command:
 npm start
 ```
 
-The command builds TypeScript and serves on the configured PORT (3081 in this workspace, 3080 by default). This workspace already has an ignored .env with a randomly generated API key.
+The command builds TypeScript and serves on the configured PORT (3082 in this workspace, 3080 by default). This workspace already has an ignored .env with a randomly generated API key.
 
 | Endpoint | Behavior |
 | --- | --- |
@@ -97,10 +119,34 @@ Stellar testnet, campaign 2. The verified allocation run on December 15, 2026 re
 
 ## Customer and merchant web app
 
-Use Node 20 for the API and Node 22.12+ for the separate Next.js app (tested on Node 26). Set WEB_ORIGIN to http://127.0.0.1:3000 on the backend. In web/, copy .env.example to .env.local, match BACKEND_URL to the backend port, and set the same API_KEY on both servers. Never prefix the key with NEXT_PUBLIC_. Run `npm ci`, `npm test`, `npm run build`, then `npm start` from web/.
+Use Node 20 for the API and Node 22.12+ for the separate Next.js app (tested on Node 26). Set WEB_ORIGIN to http://127.0.0.1:3001 on both servers. In web/, copy .env.example to .env.local, match BACKEND_URL to the backend port, and set the same API_KEY on both servers. Never prefix the key with NEXT_PUBLIC_. Run `npm ci`, `npm test`, `npm run build`, then `npm start -- -p 3001` from web/.
 
 - /claim uses Stellar Wallets Kit on testnet. Use the wallet that owns the rewarded account. If necessary, enable receiving AXRWD first, then approve the claim separately. The customer pays network fees and must have enough test XLM for any additional reserve.
-- /merchant loads totals and the latest 50 local order records through a server-only route. The key stays server-side. There is no merchant login. Keep this app on loopback until you protect the merchant page and its API with authentication. Historical records without timestamps use the file modification time.
+- /merchant loads totals and the latest 50 local order records through a server-only route. The key stays server-side. The page and route handlers require HTTP Basic authentication. Use the username `merchant` and the separate MERCHANT_PASSWORD configured in web/.env.local. Keep the demo on loopback. Use TLS and managed identity with per-user permissions before any external deployment. Historical records without timestamps use the file modification time.
 - GET /campaign/summary and /campaigns/summary return decimal token strings and Unix timestamps in seconds. GET /rewards/recent requires x-api-key.
 - POST /claims/prepare accepts customerAddress. It returns a receiving-permission or claim envelope, or nothing_to_claim. POST /claims/submit accepts step and signedXdr. Only an exact prepared transaction with one matching account signature can be relayed. The single-use preparation cache expires in three minutes and is cleared on restart. Multisig and fee-bump envelopes are unsupported. If confirmation times out, check Stellar Expert before retrying.
 - The automated submission tests use local signed fixtures and a mock transport. The optional live test queries rewards only.
+
+## Shop configuration and demo
+
+Use the backend and web setup above. For this local demo use PORT=3082, BACKEND_URL=http://127.0.0.1:3082 and WEB_ORIGIN=http://127.0.0.1:3001. Choose a random MERCHANT_PASSWORD of at least 16 characters in web/.env.local, distinct from the backend key. The web server uses the backend API key only for merchant requests. Approval and rejection also check the request origin. Use the exact configured host in your browser.
+
+Set ANTHROPIC_API_KEY and ASSISTANT_MODEL in the backend's ignored .env and restart the API to enable live chat. Use a tool-capable model available to your Anthropic account. Neither setting belongs in web/.env.local. Without either, POST /assistant/chat returns HTTP 503. There is no public mock switch.
+
+1. Open http://127.0.0.1:3001/shop. Connect a Stellar testnet wallet before ordering. Ask “How much is party jollof rice?” The sample catalog lists ₦2,500 per portion.
+2. Send “One party jollof rice for Ada Demo, ada@example.test.” Confirm the assistant's recap in chat. This only places an order. Record the returned shop ID and ask for its status in the same session.
+3. Open http://127.0.0.1:3001/merchant and sign in. Check the item quantities, customer, amount, full wallet and the real purchase independently. Click Confirm and accept the prompt. Reject instead to close the order without rewards. An order without a wallet cannot be approved. Reject and recreate it with a wallet if necessary.
+4. Check Recent rewards and the Stellar Expert receipt. The testnet campaign currently allocates 2 AXRWD per eligible order, subject to the contract's limits. No payout amount is guaranteed.
+5. In /claim connect the same wallet, enable receiving if prompted, then review and sign the claim yourself. Verify the balance and receipt. Never send a wallet secret in chat.
+
+### API and safeguards
+
+- POST /assistant/chat accepts JSON with sessionId (16–96 URL-safe letters, digits, underscores or hyphens) and message (1–1,000 characters). Use a random UUID per session. A public address supplied in the message is validated and remembered for future orders. The UI includes the connected public address automatically.
+- The server keeps the latest 10 user/reply pairs per session in memory, expires idle sessions after 30 minutes, permits 12 messages per minute per session and bounds the tool loop. Session IDs are bearer identifiers. Do not share them. Order status tools check session ownership.
+- GET /merchant/orders and POST /merchant/orders/:id/confirm or /reject require x-api-key. The server gets the wallet from the saved order and always uses order_confirmed. A repeated confirmation returns the saved result. An uncertain submission needs manual reconciliation.
+- The catalog uses whole naira. Tools accept catalog IDs and positive integer quantities. Unknown items, supplied prices and supplied totals are rejected. The service computes and stores line prices and the total. The model cannot supply the order status or reward amount.
+- Chat goes to Anthropic when configured. Use fictitious details for testing. Order contact data and wallet addresses persist in local JSON files under data/orders. There is no automatic deletion or encryption at rest. Wallet addresses are unverified until the customer signs a claim. This is a single-process demo.
+
+### What was exercised
+
+Vitest uses a mock model and reward writer for authorization, tool, hostile-input and replay tests. The opt-in read test uses real Stellar testnet. The separate scripted HTTP demo used an isolated mock model with the real catalog and order store. It placed one pending order. A separate authenticated merchant API call allocated 2 AXRWD on testnet in [ledger 6264184](https://stellar.expert/explorer/testnet/tx/c19cdd72d1827117e582b76bf329e7e2c2f71e3c89f9b4e1ea316137a4b50f62). The live Anthropic conversation and customer claim were not exercised in that demo.
