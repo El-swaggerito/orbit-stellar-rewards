@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto';
-import { existsSync, linkSync, mkdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
+import { readdirSync, statSync, existsSync, linkSync, mkdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Order } from '../config.js';
 
@@ -11,10 +11,18 @@ export type Result = {
 export class ServiceError extends Error {
   constructor(message: string, readonly httpStatus = 409) { super(message); }
 }
-type Record = { order: Order; result: Result };
+type Record = { timestamp?: string; order: Order; result: Result };
 
 export class OrderStore {
   constructor(private readonly dir: string) { mkdirSync(dir, {recursive: true, mode: 0o700}); }
+  recent() {
+    return readdirSync(this.dir).filter(name => name.endsWith('.json')).map(name => {
+      const file = join(this.dir, name);
+      const {order, result, timestamp}: Record = JSON.parse(readFileSync(file, 'utf8'));
+      return {orderId:order.orderId, customer:order.customerAddress, status:result.status,
+        txHash:result.txHash, timestamp:timestamp ?? statSync(file).mtime.toISOString()};
+    }).sort((a,b) => b.timestamp.localeCompare(a.timestamp)).slice(0,50);
+  }
   private path(order: Order) {
     return join(this.dir, createHash('sha256').update(order.orderId).digest('hex') + '.json');
   }
@@ -41,7 +49,7 @@ export class OrderStore {
   }
   private write(order: Order, result: Result) {
     const tmp = join(this.dir, randomUUID() + '.tmp');
-    writeFileSync(tmp, JSON.stringify({order, result}), {flag: 'wx', mode: 0o600, flush: true});
+    writeFileSync(tmp, JSON.stringify({order, result, timestamp:new Date().toISOString()}), {flag: 'wx', mode: 0o600, flush: true});
     return tmp;
   }
 }

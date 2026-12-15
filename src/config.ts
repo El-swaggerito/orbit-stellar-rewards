@@ -12,6 +12,7 @@ export const order = z.object({
 export type Order = z.infer<typeof order>;
 export const settings = z.object({
   STELLAR_NETWORK: z.literal('testnet'),
+  WEB_ORIGIN: z.url().refine(v => new URL(v).origin === v).default('http://127.0.0.1:3000'),
   RPC_URL: z.url().refine(v => new URL(v).protocol === 'https:'),
   CAMPAIGN_CONTRACT_ID: contract, REWARD_TOKEN_ID: contract,
   CAMPAIGN_ID: z.string().regex(/^[0-9]+$/).transform(BigInt).pipe(z.bigint().positive().max(2n**64n-1n)),

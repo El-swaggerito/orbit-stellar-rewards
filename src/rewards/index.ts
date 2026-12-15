@@ -6,7 +6,7 @@ import { CliSigner, EnvSecretSigner, type Signer } from '../signer/index.js';
 import { OrderStore, ServiceError, type Result } from './store.js';
 
 export type Writer = Pick<StellarCampaignWriter, 'prepareVerifyAndAllocateReward' | 'submitSignedTransaction'>;
-export type Reader = Pick<StellarCampaignReader, 'claimableReward' | 'agentTotalEarned'>;
+export type Reader = Pick<StellarCampaignReader, 'claimableReward' | 'agentTotalEarned' | 'getCampaign' | 'availableUnusedFunds'>;
 const messages: Record<number, string> = {
   5: 'Campaign does not exist', 8: 'Campaign is not active (paused or closed)',
   12: 'No rule for this milestone', 15: 'Assistant is not an authorized verifier',
@@ -16,7 +16,7 @@ const messages: Record<number, string> = {
 function codeOf(e: unknown) {
   return e instanceof CampaignContractError ? e.contractCode : extractCampaignContractErrorCode(e);
 }
-function amount(units: bigint) {
+export function amount(units: bigint) {
   const s = units.toString().padStart(8, '0');
   return (s.slice(0,-7) + '.' + s.slice(-7)).replace(/\.?0+$/, '');
 }
@@ -26,6 +26,13 @@ export class RewardsService {
     private readonly writer: Writer, private readonly signer: Signer,
     private readonly store: OrderStore) {}
 
+  recent() { return this.store.recent(); }
+  async summary() {
+    const [c, unused] = await Promise.all([this.reader.getCampaign(this.id), this.reader.availableUnusedFunds(this.id)]);
+    return {name:c.name, status:c.status, startTime:Number(c.startTime), endTime:Number(c.endTime),
+      perAgentCap:amount(c.perAgentCap), funded:amount(c.fundedAmount), allocated:amount(c.allocatedAmount),
+      claimed:amount(c.claimedAmount), availableUnusedFunds:amount(unused)};
+  }
   async getCustomerRewards(address: string) {
     const [claimable, earned] = await Promise.all([this.reader.claimableReward(this.id, address),
       this.reader.agentTotalEarned(this.id, address)]);

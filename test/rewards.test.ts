@@ -26,7 +26,7 @@ function fixture() {
   const submit = vi.fn<Writer['submitSignedTransaction']>().mockResolvedValue({
     hash:Buffer.from(tx.hash()).toString('hex'),status:'success',raw:{returnValue:nativeToScVal(20000000n,{type:'i128'})}
   });
-  const make = () => new RewardsService(2n, {claimableReward:async()=>100000000n,agentTotalEarned:async()=>100000001n},
+  const make = () => new RewardsService(2n, {getCampaign:vi.fn(),availableUnusedFunds:vi.fn(),claimableReward:async()=>100000000n,agentTotalEarned:async()=>100000001n},
     {prepareVerifyAndAllocateReward:prepare,submitSignedTransaction:submit}, signer, new OrderStore(dir));
   return {service:make(), make, prepare, submit};
 }
@@ -73,11 +73,18 @@ describe('order rewards', () => {
     const app = await buildApp(service,'local-test-key-only');
     try {
       const post = {method:'POST',url:'/orders/confirm',payload:order} as const;
+      expect((await app.inject('/rewards/recent')).statusCode).toBe(401);
       expect((await app.inject(post)).statusCode).toBe(401);
       const headers = {'x-api-key':'local-test-key-only'};
       expect((await app.inject({...post,headers,payload:{...order,customerAddress:'bad'}})).statusCode).toBe(400);
       expect(submit).not.toHaveBeenCalled();
       expect((await app.inject({...post,headers})).json().status).toBe('rewarded');
+      const recent = await app.inject({url:'/rewards/recent', headers});
+      expect(recent.json()[0]).toMatchObject({orderId:'o-1',customer:order.customerAddress,status:'rewarded',timestamp:expect.any(String)});
+      for (const origin of ['http://127.0.0.1:3000','https://example.org']) {
+        const response = await app.inject({url:'/health',headers:{origin}});
+        expect(response.headers['access-control-allow-origin']).toBe(origin.includes('127.0.0.1') ? origin : undefined);
+      }
       expect((await app.inject('/customers/'+order.customerAddress+'/rewards')).json()).toEqual({
         claimable:'10',lifetimeEarned:'10.0000001'});
       for(let i=0;i<60;i++) await app.inject('/health');

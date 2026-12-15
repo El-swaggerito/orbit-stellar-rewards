@@ -5,7 +5,7 @@ import { connect } from './rewards/index.js';
 async function start() {
   const c = config();
   const service = await connect(c);
-  const app = await buildApp(service, c.API_KEY);
+  const app = await buildApp(service, c.API_KEY, c.WEB_ORIGIN);
   console.log('Listening at', await app.listen({host:'127.0.0.1', port:c.PORT}));
   for (const signal of ['SIGINT','SIGTERM']) process.once(signal, () => void app.close());
 }

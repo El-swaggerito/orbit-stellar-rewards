@@ -1,4 +1,5 @@
-import Fastify from 'fastify';
+import Fastify, {type FastifyRequest, type FastifyReply} from 'fastify';
+import cors from '@fastify/cors';
 import rateLimit from '@fastify/rate-limit';
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { address, order } from './config.js';
@@ -6,8 +7,9 @@ import type { RewardsService } from './rewards/index.js';
 import { ServiceError } from './rewards/store.js';
 
 const digest = (s: string) => createHash('sha256').update(s).digest();
-export async function buildApp(service: Pick<RewardsService,'confirmOrder'|'getCustomerRewards'>, apiKey: string) {
-  const app = Fastify({bodyLimit: 4096});
+export async function buildApp(service: Pick<RewardsService,'confirmOrder'|'getCustomerRewards'|'summary'|'recent'>, apiKey: string, origin = 'http://127.0.0.1:3000') {
+  const app = Fastify({bodyLimit: 65536});
+  await app.register(cors, {origin:[origin], methods:['GET','POST'], allowedHeaders:['Content-Type','x-api-key']});
   await app.register(rateLimit, {max: 60, timeWindow: '1 minute'});
   app.setErrorHandler((error: Error & {statusCode?: number}, _request, reply) => {
     if (error instanceof ServiceError) return reply.code(error.httpStatus).send({error:error.message});
@@ -22,13 +24,15 @@ export async function buildApp(service: Pick<RewardsService,'confirmOrder'|'getC
     if (!parsed.success) return reply.code(400).send({error:'Invalid Stellar customer address'});
     return service.getCustomerRewards(parsed.data);
   });
-  app.post('/orders/confirm', {
-    onRequest: async (req, reply) => {
-      const key = req.headers['x-api-key'];
-      if (typeof key !== 'string' || !timingSafeEqual(digest(key), digest(apiKey)))
-        return reply.code(401).send({error:'Unauthorized'});
-    }
-  }, async (req, reply) => {
+  async function authorize(req: FastifyRequest, reply: FastifyReply) {
+    const key = req.headers['x-api-key'];
+    if (typeof key !== 'string' || !timingSafeEqual(digest(key), digest(apiKey)))
+      return reply.code(401).send({error:'Unauthorized'});
+  }
+  for (const url of ['/campaign/summary','/campaigns/summary'])
+    app.get(url, () => service.summary());
+  app.get('/rewards/recent', {onRequest:authorize}, async () => service.recent());
+  app.post('/orders/confirm', {onRequest:authorize}, async (req, reply) => {
     const parsed = order.safeParse(req.body);
     if (!parsed.success) return reply.code(400).send({error:'Invalid orderId, customerAddress or milestone'});
     const result = await service.confirmOrder(parsed.data);
