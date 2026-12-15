@@ -55,6 +55,6 @@ export default function Shop(){
     </div>
     <form className="compose" onSubmit={submit}><input aria-label="Message" placeholder="Type your order…" maxLength={900} value={message}
       onChange={e=>setMessage(e.target.value)}/><button className="primary" aria-label="Send message" disabled={busy||!message.trim()}><Send size={19}/></button></form>
-    <p className="muted px-5 pb-4">Orders need merchant approval. Chat goes to Anthropic. Never share passwords or private keys.</p>
+    <p className="muted px-5 pb-4">Orders need merchant approval. Chat may be sent to an AI provider. Never share passwords or private keys.</p>
   </section>
 }

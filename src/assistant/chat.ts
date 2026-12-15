@@ -15,8 +15,8 @@ export class Chat {
   private sessions=new Map<string,Session>();
   constructor(private readonly model:Model|undefined,private readonly store:OrderAccess,private readonly read:Balance){}
   async send({sessionId,message}:z.infer<typeof chatBody>){
-    if(!this.model)throw new ServiceError('Chat is unavailable. Configure the Anthropic API key and assistant model.',503);
-    if(/\bS[A-Z2-7]{55}\b|sk-ant-/i.test(message))throw new ServiceError('Never send a private key in chat.',400);
+    if(!this.model)throw new ServiceError('Chat is unavailable. Configure the model provider key and model.',503);
+    if(/\bS[A-Z2-7]{55}\b|sk-(?:ant-)?[a-zA-Z0-9_-]{12,}/i.test(message))throw new ServiceError('Never send a private key in chat.',400);
     const now=Date.now();
     for(const [id,s] of this.sessions)if(!s.busy && now-s.last>1800000)this.sessions.delete(id);
     if(!this.sessions.has(sessionId) && this.sessions.size>=1000)throw new ServiceError('Chat is busy',503);
