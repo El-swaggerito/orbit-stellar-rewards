@@ -2,7 +2,7 @@
 
 ## What it does
 
-A Fastify backend allocates a fixed campaign reward to a Stellar customer when a trusted order system confirms a milestone. Customers can claim their balance in the companion wallet app. Amounts in API responses are decimal AXRWD strings, with seven decimals on-chain.
+Orbit lets customers order from a Nigerian food catalog in chat. The server computes totals and the merchant reviews each order. A Fastify backend allocates a fixed campaign reward to a Stellar customer when a trusted order system confirms a milestone. Customers can claim their balance in the companion wallet app. Amounts in API responses are decimal AXRWD strings, with seven decimals on-chain.
 
 ## Who it's for
 
@@ -39,7 +39,7 @@ The existing reward pipeline works as follows.
 
 ## What's inherited from Axionvera vs new in this repo
 
-Axionvera provides the deployed campaign contract, campaign rules, verifier authorization, on-chain duplicate protection, typed readers and writers, transaction preparation, submission, polling and contract error codes. This repo adds HTTP endpoints, authentication, validation, signing adapters, response mapping and local replay protection.
+Axionvera provides the deployed campaign contract, campaign rules, verifier authorization, on-chain duplicate protection, typed readers and writers, transaction preparation, submission, polling and contract error codes. This repo adds HTTP endpoints, authentication, validation, signing adapters, response mapping and local replay protection. It also adds the [catalog](catalog.json), chat tools, merchant dashboard and wallet claim flow.
 
 The public npm lookup for `@axionvera/core` returned E404. The file dependency in package.json uses the MIT package (one documentation link corrected, see [third-party notices](THIRD_PARTY_NOTICES.md)) from the earlier SDK probe, built from Axionvera SDK commit `85bc34badc70e682d83bcd3ec848da2e7ca348cd`. No sibling checkout or private registry is needed. To refresh it, build the core workspace in a separate SDK checkout, run `npm pack` in its packages/core directory, replace the vendor archive, update the dependency path and regenerate the lockfile with npm install.
 
@@ -48,7 +48,23 @@ The public npm lookup for `@axionvera/core` returned E404. The file dependency i
 
 ## How to run (one command)
 
-Use Node 20.19+ within the 20.x line and npm 10. Tested on 20.20.2. On a fresh checkout, run `npm ci` once and copy `.env.example` to `.env`. Set a random API_KEY of at least 16 characters. Leave ASSISTANT_SECRET blank to use the local Stellar CLI identity named `assistant` or inject the matching secret through a server-side secret manager. The CLI must be on PATH in local mode. The example already points to testnet campaign 2. Never commit the environment file.
+### Fresh checkout without credentials
+
+Run each command in a separate terminal from the repository root. Use Node 20.19+ within 20.x and npm 10 for the API, and Node 22.12+ for the web app (tested with Node 26 and npm 11). Each command installs locked dependencies, builds and runs offline tests. No environment files, sibling repositories or wallets are required.
+
+```sh
+npm ci && npm run build && npm test
+```
+
+```sh
+cd web && npm ci && npm run build && npm test
+```
+
+### Start the configured API
+
+A clone does not grant signing access to the sample verifier. For an independent deployment register your own funded testnet verifier with your campaign and update the contract, token, campaign and verifier settings. Startup needs reachable testnet RPC.
+
+Use Node 20.19+ within the 20.x line and npm 10. Tested on 20.20.2. After installation, copy `.env.example` to `.env`. Set a random API_KEY of at least 16 characters. Leave ASSISTANT_SECRET blank to use the local Stellar CLI identity named `assistant` or inject the matching secret through a server-side secret manager. The CLI must be on PATH in local mode. The example already points to testnet campaign 2. Never commit the environment file.
 
 Start the configured service with one command:
 
@@ -56,7 +72,7 @@ Start the configured service with one command:
 npm start
 ```
 
-The command builds TypeScript and serves on the configured PORT (3082 in this workspace, 3080 by default). This workspace already has an ignored .env with a randomly generated API key.
+The command builds TypeScript and serves on the configured PORT (3080 by default).
 
 | Endpoint | Behavior |
 | --- | --- |
@@ -96,20 +112,37 @@ An identical local replay returns the original HTTP 200 result. A conflicting pa
 
 ## Contract IDs and transaction hashes
 
-Stellar testnet, campaign 2. The verified allocation run on December 15, 2026 returned the same hash for both calls. Claimable and lifetime earnings each rose from 2 to 4 AXRWD.
+Stellar testnet campaigns 1 and 2 share the same contract. Each allocation below was 2 AXRWD. Claims withdraw the accumulated balance for a campaign. Rejected simulations have no transaction hash. The order-004 allocation run on December 15, 2026 returned the same hash for both calls. Claimable and lifetime earnings each rose from 2 to 4 AXRWD.
 
 | Item | ID or transaction hash |
 | --- | --- |
 | Campaign contract | `CBMGF4NQVMVEWO3IQRI2XEEI75QVMDVJJE7T765KBLQ2GWBYHHHVSWGD` |
 | AXRWD token | `CCHP3ZS5CAYT6NUZ2M4QOJHBLPBAB5XIUBJVHCHXUSKJ7HEZLFJNZOXW` |
-| Create campaign | `9795bfde9fc34825d10469a4f0a32d7680c70facc90accfc2a0ed29ff8dd299e` |
-| Fund 100 AXRWD | `1abde62ad0ca30c4ab53cd8277356b4fb99db57fa2fe03234f6f01b6f7e76d05` |
-| Add milestone | `4d1cd593b96f0f77b231d6ac7d8281b8ab43e660752803391599da517824fdca` |
-| Add verifier | `c1ff54f6ffefeb6271cd1f414c08b6ca531149f33926af1a094677647bd6bd58` |
-| Earlier order-003 | `387a77e5d0d720f7eacd81b63cf9a16631f1c03f2fd3b2fd6db91929b5616e03` |
-| HTTP order-004 | [073f39c91b8354e6128149e6171e36c0e808239233d38ba70e0e289d351bd948](https://stellar.expert/explorer/testnet/tx/073f39c91b8354e6128149e6171e36c0e808239233d38ba70e0e289d351bd948) |
+| Campaign WASM upload | [1daca30f2ab936cd462037b175bdc5e8a87c1670f39da9043b95a4c0ae97894e](https://stellar.expert/explorer/testnet/tx/1daca30f2ab936cd462037b175bdc5e8a87c1670f39da9043b95a4c0ae97894e) |
+| Campaign deployment | [f68957c1aaffaabb5f4404ddc20cbb90e601b9f8c128f21bc60b03674298c41f](https://stellar.expert/explorer/testnet/tx/f68957c1aaffaabb5f4404ddc20cbb90e601b9f8c128f21bc60b03674298c41f) |
+| Campaign initialization | [63dcc02f3f8d2c22fd779c3b755080e6f0974759d63fcae0451ae53adb113011](https://stellar.expert/explorer/testnet/tx/63dcc02f3f8d2c22fd779c3b755080e6f0974759d63fcae0451ae53adb113011) |
+| AXRWD deployment | [6c35d58e2f2c3a4b82b62f1e1da4d5a3ba1ffa1642158d914cd10fe1d4814ebc](https://stellar.expert/explorer/testnet/tx/6c35d58e2f2c3a4b82b62f1e1da4d5a3ba1ffa1642158d914cd10fe1d4814ebc) |
+| Campaign 1 · create | [829f369b2c00f13afe6ff03e26b10345842e5ea93b5ee1ddf3455071262529d7](https://stellar.expert/explorer/testnet/tx/829f369b2c00f13afe6ff03e26b10345842e5ea93b5ee1ddf3455071262529d7) |
+| Campaign 1 · fund | [326b95c053723b52d4e07877bc623c413c978ccacde2453e80fc5eae3be7cbb3](https://stellar.expert/explorer/testnet/tx/326b95c053723b52d4e07877bc623c413c978ccacde2453e80fc5eae3be7cbb3) |
+| Campaign 1 · milestone | [989f943ddd9b6ec245631c4776bd15d1b9ab994776d0994bfd6cc5eb3236fb02](https://stellar.expert/explorer/testnet/tx/989f943ddd9b6ec245631c4776bd15d1b9ab994776d0994bfd6cc5eb3236fb02) |
+| Campaign 1 · verifier | [013bce32740e5008d0c1e9c5d4f561767301a3cfdf1540c03e616be1d1a5b252](https://stellar.expert/explorer/testnet/tx/013bce32740e5008d0c1e9c5d4f561767301a3cfdf1540c03e616be1d1a5b252) |
+| Campaign 1 · enable AXRWD | [68f58ad6d494fc870eb9f83bd9643250169998ceba2e3f53d3d36ae4bf072503](https://stellar.expert/explorer/testnet/tx/68f58ad6d494fc870eb9f83bd9643250169998ceba2e3f53d3d36ae4bf072503) |
+| Campaign 1 · allocate order-001 | [1b359f129fb5d1f42853dba7419bddd1e4c94ee5da3b13076e203b2e3fc24e0a](https://stellar.expert/explorer/testnet/tx/1b359f129fb5d1f42853dba7419bddd1e4c94ee5da3b13076e203b2e3fc24e0a) |
+| Campaign 1 · claim 2 AXRWD | [4833cfe3e7cb8c0ddce79bbcb2c577c5db3b2a793b057ac499dda349f1d8d2df](https://stellar.expert/explorer/testnet/tx/4833cfe3e7cb8c0ddce79bbcb2c577c5db3b2a793b057ac499dda349f1d8d2df) |
+| Campaign 1 · pause | [7b05640e40817cf0e2584ab3c0036e47a2d38acccfaf2751cffd36af32b0c16c](https://stellar.expert/explorer/testnet/tx/7b05640e40817cf0e2584ab3c0036e47a2d38acccfaf2751cffd36af32b0c16c) |
+| Campaign 2 · create | `9795bfde9fc34825d10469a4f0a32d7680c70facc90accfc2a0ed29ff8dd299e` |
+| Campaign 2 · fund 100 AXRWD | `1abde62ad0ca30c4ab53cd8277356b4fb99db57fa2fe03234f6f01b6f7e76d05` |
+| Campaign 2 · milestone | `4d1cd593b96f0f77b231d6ac7d8281b8ab43e660752803391599da517824fdca` |
+| Campaign 2 · verifier | `c1ff54f6ffefeb6271cd1f414c08b6ca531149f33926af1a094677647bd6bd58` |
+| Campaign 2 · allocate order-003 | `387a77e5d0d720f7eacd81b63cf9a16631f1c03f2fd3b2fd6db91929b5616e03` |
+| Campaign 2 · allocate order-004 | [073f39c91b8354e6128149e6171e36c0e808239233d38ba70e0e289d351bd948](https://stellar.expert/explorer/testnet/tx/073f39c91b8354e6128149e6171e36c0e808239233d38ba70e0e289d351bd948) |
+| Campaign 2 · allocate order-005 | [5b83868a5fda199d7aa5994e3a75ba48e0ad299c7689ebdf4948be532baa9a2a](https://stellar.expert/explorer/testnet/tx/5b83868a5fda199d7aa5994e3a75ba48e0ad299c7689ebdf4948be532baa9a2a) |
+| Campaign 2 · claim 2 AXRWD after order-005 | [e2b7a1b9f42490de21e550530df61e5e921ced06becfaffe84f58c8188a3e1cd](https://stellar.expert/explorer/testnet/tx/e2b7a1b9f42490de21e550530df61e5e921ced06becfaffe84f58c8188a3e1cd) |
+| Campaign 2 · merchant-approved chat allocation | [c19cdd72d1827117e582b76bf329e7e2c2f71e3c89f9b4e1ea316137a4b50f62](https://stellar.expert/explorer/testnet/tx/c19cdd72d1827117e582b76bf329e7e2c2f71e3c89f9b4e1ea316137a4b50f62) |
 
 ## Known limitations
+
+- Mock chat only returns the menu. Offline tests simulate model responses, reward submission and wallet interactions. See [live verification](#live-verification) for real provider and testnet runs.
 
 - Testnet only. Campaign 2 expires January 14, 2027 at 13:46:08 UTC. Contract state may disappear after testnet resets.
 - Keep the data directory on persistent local storage. This is a single-instance service with an in-memory rate limit and a local filesystem supporting hard links. Separate instances without shared state cannot enforce the same order ID across different milestones.
@@ -119,7 +152,7 @@ Stellar testnet, campaign 2. The verified allocation run on December 15, 2026 re
 
 ## Customer and merchant web app
 
-Use Node 20 for the API and Node 22.12+ for the separate Next.js app (tested on Node 26). Set WEB_ORIGIN to http://127.0.0.1:3001 on both servers. In web/, copy .env.example to .env.local, match BACKEND_URL to the backend port, and set the same API_KEY on both servers. Never prefix the key with NEXT_PUBLIC_. Run `npm ci`, `npm test`, `npm run build`, then `npm start -- -p 3001` from web/.
+Use Node 20 for the API and Node 22.12+ for the separate Next.js app (tested on Node 26). Set WEB_ORIGIN to http://127.0.0.1:3001 on both servers. In web/, copy .env.example to .env.local, match BACKEND_URL to the backend port, and set the same API_KEY on both servers. Never prefix the key with NEXT_PUBLIC_. Set MERCHANT_PASSWORD to a distinct random password of at least 16 characters. After the fresh checkout checks, run `npm start -- -p 3001` from web/.
 
 - /claim uses Stellar Wallets Kit on testnet. Use the wallet that owns the rewarded account. If necessary, enable receiving AXRWD first, then approve the claim separately. The customer pays network fees and must have enough test XLM for any additional reserve.
 - /merchant loads totals and the latest 50 local order records through a server-only route. The key stays server-side. The page and route handlers require HTTP Basic authentication. Use the username `merchant` and the separate MERCHANT_PASSWORD configured in web/.env.local. Keep the demo on loopback. Use TLS and managed identity with per-user permissions before any external deployment. Historical records without timestamps use the file modification time.
@@ -129,7 +162,7 @@ Use Node 20 for the API and Node 22.12+ for the separate Next.js app (tested on 
 
 ## Shop configuration and demo
 
-Use the backend and web setup above. For this local demo use PORT=3082, BACKEND_URL=http://127.0.0.1:3082 and WEB_ORIGIN=http://127.0.0.1:3001. Choose a random MERCHANT_PASSWORD of at least 16 characters in web/.env.local, distinct from the backend key. The web server uses the backend API key only for merchant requests. Approval and rejection also check the request origin. Use the exact configured host in your browser.
+Use the backend and web setup above. For this local demo use PORT=3080, BACKEND_URL=http://127.0.0.1:3080 and WEB_ORIGIN=http://127.0.0.1:3001. Choose a random MERCHANT_PASSWORD of at least 16 characters in web/.env.local, distinct from the backend key. The web server uses the backend API key only for merchant requests. Approval and rejection also check the request origin. Use the exact configured host in your browser.
 
 Configure the backend's ignored .env and restart the API. Do not put model credentials in the web app. The backend selects the provider at startup. Neither customers nor tool calls can change it.
 
