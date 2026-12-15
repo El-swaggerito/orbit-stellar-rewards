@@ -1,0 +1,6 @@
+[
+  {"id":"jollof","name":"Party jollof rice","price":2500},
+  {"id":"chicken","name":"Grilled chicken","price":2000},
+  {"id":"dodo","name":"Fried plantain","price":800},
+  {"id":"zobo","name":"Chilled zobo","price":600}
+]

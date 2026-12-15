@@ -1,3 +1,4 @@
+import type {ShopStore} from './orders.js';
 import {prepareBody,submitBody,type Claims} from './claims.js';
 import Fastify, {type FastifyRequest, type FastifyReply} from 'fastify';
 import cors from '@fastify/cors';
@@ -8,7 +9,7 @@ import type { RewardsService } from './rewards/index.js';
 import { ServiceError } from './rewards/store.js';
 
 const digest = (s: string) => createHash('sha256').update(s).digest();
-export async function buildApp(service: Pick<RewardsService,'confirmOrder'|'getCustomerRewards'|'summary'|'recent'>, apiKey: string, origin = 'http://127.0.0.1:3000', claims?:Claims) {
+export async function buildApp(service: Pick<RewardsService,'confirmOrder'|'getCustomerRewards'|'summary'|'recent'>, apiKey: string, origin = 'http://127.0.0.1:3000', claims?:Claims, shop?:ShopStore) {
   const app = Fastify({bodyLimit: 65536});
   await app.register(cors, {origin:[origin], methods:['GET','POST'], allowedHeaders:['Content-Type','x-api-key']});
   await app.register(rateLimit, {max: 60, timeWindow: '1 minute'});
@@ -33,9 +34,18 @@ export async function buildApp(service: Pick<RewardsService,'confirmOrder'|'getC
   for (const url of ['/campaign/summary','/campaigns/summary'])
     app.get(url, () => service.summary());
   app.get('/rewards/recent', {onRequest:authorize}, async () => service.recent());
+  if(shop){
+    app.get('/merchant/orders',{onRequest:authorize},async()=>shop.list());
+    for(const action of ['confirm','reject'] as const){
+      app.post<{Params:{id:string}}>('/merchant/orders/:id/'+action,{onRequest:authorize},async(req,reply)=>{
+        const result=await shop.decide(req.params.id,action,service);
+        return reply.code(result.reward?.status==='pending'?202:result.reward?.status==='failed'?409:200).send(result);
+      });
+    }
+  }
   app.post('/orders/confirm', {onRequest:authorize}, async (req, reply) => {
     const parsed = order.safeParse(req.body);
-    if (!parsed.success) return reply.code(400).send({error:'Invalid orderId, customerAddress or milestone'});
+    if (!parsed.success || parsed.data.orderId.startsWith("shop-")) return reply.code(400).send({error:'Invalid orderId, customerAddress or milestone'});
     const result = await service.confirmOrder(parsed.data);
     return reply.code(result.status === 'pending' ? 202 : result.status === 'failed' ? 409 : 200).send(result);
   });
