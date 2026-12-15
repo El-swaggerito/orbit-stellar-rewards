@@ -1,3 +1,5 @@
+import {Chat,chatBody} from './assistant/chat.js';
+import type {Model} from './assistant/model.js';
 import type {ShopStore} from './orders.js';
 import {prepareBody,submitBody,type Claims} from './claims.js';
 import Fastify, {type FastifyRequest, type FastifyReply} from 'fastify';
@@ -9,7 +11,7 @@ import type { RewardsService } from './rewards/index.js';
 import { ServiceError } from './rewards/store.js';
 
 const digest = (s: string) => createHash('sha256').update(s).digest();
-export async function buildApp(service: Pick<RewardsService,'confirmOrder'|'getCustomerRewards'|'summary'|'recent'>, apiKey: string, origin = 'http://127.0.0.1:3000', claims?:Claims, shop?:ShopStore) {
+export async function buildApp(service: Pick<RewardsService,'confirmOrder'|'getCustomerRewards'|'summary'|'recent'>, apiKey: string, origin = 'http://127.0.0.1:3000', claims?:Claims, shop?:ShopStore, model?:Model) {
   const app = Fastify({bodyLimit: 65536});
   await app.register(cors, {origin:[origin], methods:['GET','POST'], allowedHeaders:['Content-Type','x-api-key']});
   await app.register(rateLimit, {max: 60, timeWindow: '1 minute'});
@@ -35,6 +37,13 @@ export async function buildApp(service: Pick<RewardsService,'confirmOrder'|'getC
     app.get(url, () => service.summary());
   app.get('/rewards/recent', {onRequest:authorize}, async () => service.recent());
   if(shop){
+    const chat=new Chat(model,{create:shop.create.bind(shop),status:shop.status.bind(shop)},
+      async wallet=>({claimable:(await service.getCustomerRewards(wallet)).claimable}));
+    app.post('/assistant/chat',async(req,reply)=>{
+      const body=chatBody.safeParse(req.body);
+      if(!body.success)return reply.code(400).send({error:'Provide a session ID (16–96 characters) and a message of up to 1,000 characters.'});
+      return chat.send(body.data);
+    });
     app.get('/merchant/orders',{onRequest:authorize},async()=>shop.list());
     for(const action of ['confirm','reject'] as const){
       app.post<{Params:{id:string}}>('/merchant/orders/:id/'+action,{onRequest:authorize},async(req,reply)=>{
