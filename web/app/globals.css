@@ -67,3 +67,16 @@ td strong{color:var(--ink)}
 .icon{padding:9px;color:var(--green)}
 .info{padding:16px;border-radius:12px;background:#f2f6ee;margin-bottom:18px;font-size:14px;line-height:1.6}
 @media(max-width:520px){.orbits{right:-88px;scale:.72}.rewardTop{padding:26px 21px}.figure{font-size:36px}.figure small{font-size:15px}.earned{font-size:12px}.claimIntro{margin-bottom:22px}}
+.shop{max-width:720px;margin:auto;overflow:hidden}
+.shopHead,.shopTools,.compose{display:flex;align-items:center;gap:16px;padding:18px 22px}
+.shopHead{color:#fff;background:#104e44;padding:25px}
+.shopHead h1{font-size:26px}.shopHead p{color:#d3efe7;font-size:14px;margin-top:4px}
+.shopTools{flex-wrap:wrap;gap:10px;font-size:13px;color:var(--grey);border-bottom:1px solid var(--line)}
+.shopTools button,.chatLog button{padding:8px 12px;font-size:13px}
+.chatLog{display:flex;flex-direction:column;gap:14px;height:clamp(260px,40svh,520px);overflow:auto;padding:22px;overscroll-behavior:contain}
+.bubble{background:#f0f4ee;padding:14px 17px;border-radius:16px 16px 16px 4px;width:fit-content;max-width:88%;white-space:pre-wrap;overflow-wrap:anywhere}
+.mine{background:var(--green);color:white;align-self:flex-end;border-radius:16px 16px 4px 16px}
+.compose{gap:10px;padding:14px 18px}
+.compose input{flex:1;min-width:0;border:1px solid var(--line);border-radius:12px;padding:14px}
+.compose button{width:54px;padding:0}
+@media(max-width:520px){.brand{font-size:19px;gap:3px}.brand svg{width:22px}nav{gap:5px}nav a{font-size:12px;padding-inline:3px}.shell{gap:5px}.chatLog{padding:14px}.shopTools{padding:14px}}
