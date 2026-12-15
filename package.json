@@ -1,0 +1,33 @@
+{
+  "name": "stellar-order-rewards",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=20.19.0 <21"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "start": "npm run build && node dist/src/server.js",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@axionvera/core": "file:vendor/axionvera-core-2.0.0.tgz",
+    "@fastify/rate-limit": "^10.3.0",
+    "@stellar/stellar-sdk": "15.1.0",
+    "dotenv": "^16.6.1",
+    "fastify": "^5.6.0",
+    "zod": "^4.1.0"
+  },
+  "overrides": {
+    "@stellar/stellar-sdk": "15.1.0",
+    "light-my-request": "6.6.0"
+  },
+  "devDependencies": {
+    "@types/node": "^20.19.0",
+    "typescript": "~5.9.3",
+    "vite": "^6.4.1",
+    "vitest": "^3.2.6"
+  }
+}
