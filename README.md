@@ -41,9 +41,9 @@ The existing reward pipeline works as follows.
 
 Axionvera provides the deployed campaign contract, campaign rules, verifier authorization, on-chain duplicate protection, typed readers and writers, transaction preparation, submission, polling and contract error codes. This repo adds HTTP endpoints, authentication, validation, signing adapters, response mapping and local replay protection.
 
-The public npm lookup for `@axionvera/core` returned E404. The file dependency in package.json uses the unmodified MIT package from the earlier SDK probe, built from Axionvera SDK commit `85bc34badc70e682d83bcd3ec848da2e7ca348cd`. No sibling checkout or private registry is needed. To refresh it, build the core workspace in a separate SDK checkout, run `npm pack` in its packages/core directory, replace the vendor archive, update the dependency path and regenerate the lockfile with npm install.
+The public npm lookup for `@axionvera/core` returned E404. The file dependency in package.json uses the MIT package (one documentation link corrected, see [third-party notices](THIRD_PARTY_NOTICES.md)) from the earlier SDK probe, built from Axionvera SDK commit `85bc34badc70e682d83bcd3ec848da2e7ca348cd`. No sibling checkout or private registry is needed. To refresh it, build the core workspace in a separate SDK checkout, run `npm pack` in its packages/core directory, replace the vendor archive, update the dependency path and regenerate the lockfile with npm install.
 
-- Archive SHA-256: `7246f742a9ec97dc532186040866df49de460d796006d53726e99b1a3047b121`
+- Archive SHA-256: `89058a2c9db9d94640458ef89e61da38c9ea442fb9801584b3e66db9e327b915`
 - The package requests Stellar SDK 17, which requires Node 22. This project overrides it with 15.1.0 to run on Node 20. The tested read and allocation paths work with this override. Recheck before upgrading. The older stellar-base transitive dependency emits a deprecation warning. The light-my-request override keeps its cookie dependency compatible with Node 20.
 
 ## How to run (one command)
