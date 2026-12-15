@@ -3,7 +3,9 @@ import {useCallback,useEffect,useState} from 'react';
 import {ArrowUpRight,ArrowDownLeft,CalendarDays,ChartPie,CheckCheck,RefreshCw,Wallet} from 'lucide-react';
 import {date,explorer,short} from '../../lib/format';
 
-type Data={summary:{name:string;status:string;endTime:number;funded:string;allocated:string;claimed:string;availableUnusedFunds:string};
+type Order={id:string;customerName:string;customerContact:string;total:number;customerWalletAddress?:string;
+  items:{id:string;name:string;quantity:number}[];status:string;reward?:{status:string}};
+type Data={orders:Order[];summary:{name:string;status:string;endTime:number;funded:string;allocated:string;claimed:string;availableUnusedFunds:string};
   recent:{orderId:string;customer:string;status:string;timestamp:string;txHash:string|null}[]};
 export default function Merchant(){
   const [data,setData]=useState<Data>();
@@ -18,6 +20,21 @@ export default function Merchant(){
     }catch{setError(true)}finally{setBusy(false)}
   },[]);
   useEffect(()=>{void refresh()},[refresh]);
+  const [decision,setDecision]=useState('');
+  const [notice,setNotice]=useState('');
+  const pending=data?.orders.filter(o=>o.status==='pending_merchant')??[];
+  async function decide(order:Order,action:'confirm'|'reject'){
+    const question=action==='confirm'?'Approve this order and allocate a reward to '+order.customerWalletAddress+'?':'Reject this order?';
+    if(!window.confirm(question))return;
+    setDecision(order.id);setNotice('');
+    try{
+      const res=await fetch('/api/merchant/orders/'+order.id+'/'+action,{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});
+      const result=await res.json();
+      setNotice(result.error??(res.status===202?'Waiting for reward confirmation.':!res.ok?'Reward failed. Review the transaction.':
+        action==='confirm'?'Order confirmed. Reward status: '+result.reward.status:'Order rejected.'));
+    }catch{setNotice('Could not verify the decision. Check the order status before retrying.')}
+    finally{await refresh();setDecision('')}
+  }
   const s=data?.summary;
   return <>
     <div className="row mb-8"><div><p className="eyebrow">Merchant dashboard</p>
@@ -32,6 +49,22 @@ export default function Merchant(){
         {([['Funded',s.funded,Wallet],['Allocated',s.allocated,ChartPie],['Claimed',s.claimed,CheckCheck],['Unused',s.availableUnusedFunds,ArrowDownLeft]] as const).map(([label,value,Icon])=>
           <article key={label} className="stat"><div className="row">{label}<Icon size={19}/></div>
             <strong>{value}</strong> <small>AXRWD</small></article>)}
+      </section>
+      <section className="panel mt-8">
+        <div className="row p-6"><h2>Orders</h2><span className="badge">{pending.length} pending</span></div>
+        {notice && <p className="px-6 pb-4" role="status">{notice}</p>}
+        {!pending.length && <p className="muted px-6 pb-6">No orders awaiting approval.</p>}
+        {pending.map(o=><article key={o.id} className="border-t border-slate-200 p-6 wrap-anywhere">
+          <div className="row"><strong>{o.customerName}</strong><strong>₦{o.total.toLocaleString('en-NG')}</strong></div>
+          <p className="muted">{o.customerContact} · {o.id}</p>
+          <p className="my-3">{o.items.map(i=>i.quantity+' × '+i.name).join(', ')}</p>
+          <p className="muted break-all">{o.customerWalletAddress||'No wallet provided. Approval requires a wallet.'}</p>
+          <div className="flex gap-3 mt-4">
+            <button className="primary max-w-40" disabled={!!decision||!o.customerWalletAddress||!!o.reward} onClick={()=>decide(o,'confirm')}>
+              {decision===o.id?'Updating…':o.reward?.status??'Confirm'}</button>
+            <button className="outlineBtn" disabled={!!decision||o.reward?.status==='pending'} onClick={()=>decide(o,'reject')}>Reject</button>
+          </div>
+        </article>)}
       </section>
       <section className="panel mt-8"><div className="row p-6"><h2>Recent rewards</h2><span className="muted">Latest 50 orders</span></div>
         {!data.recent.length?<p className="p-6">No orders recorded yet.</p>:<table><thead><tr>
