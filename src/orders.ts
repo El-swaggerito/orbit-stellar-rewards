@@ -57,6 +57,20 @@ export class ShopStore {
     if(row.owner!==owner(session))throw new ServiceError('Order not found',404);
     return {id,status:row.order.status,total:row.order.total};
   }
+  syncRewards(service:Pick<RewardsService,'orderStatus'>){
+    for(const order of this.list()){
+      if(order.status!=='pending_merchant'||this.active.has(order.id))continue;
+      const record=service.orderStatus(order.id);
+      if(!record || record.customerAddress!==order.customerWalletAddress ||
+        record.milestone!=='order_confirmed')continue;
+      const {status,txHash,rewardAmount}=record;
+      if(order.reward?.status===status && order.reward.txHash===txHash)continue;
+      const row=this.read(order.id);
+      row.order.reward={status,txHash,rewardAmount};
+      if(status==='rewarded'||status==='already_rewarded')row.order.status='confirmed';
+      this.write(row);
+    }
+  }
   async decide(id:string,action:'confirm'|'reject',rewards:Pick<RewardsService,'confirmOrder'>){
     const row=this.read(id), order=row.order;
     if(this.active.has(id))throw new ServiceError('Decision already in progress');

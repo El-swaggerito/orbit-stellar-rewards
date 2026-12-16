@@ -1,3 +1,4 @@
+import {scheduleReconciliation} from './rewards/reconcile.js';
 import {selectModel} from './assistant/model.js';
 import {ShopStore} from './orders.js';
 import { liveClaims } from './claims.js';
@@ -8,8 +9,14 @@ import { connect } from './rewards/index.js';
 async function start() {
   const c = config();
   const service = await connect(c);
-  const app = await buildApp(service, c.API_KEY, c.WEB_ORIGIN, liveClaims(c), new ShopStore('data/orders/'+c.CAMPAIGN_CONTRACT_ID+'/'+c.CAMPAIGN_ID),
-    selectModel(process.env));
+  const shop=new ShopStore('data/orders/'+c.CAMPAIGN_CONTRACT_ID+'/'+c.CAMPAIGN_ID);
+  const app = await buildApp(service,c.API_KEY,c.WEB_ORIGIN,liveClaims(c),shop,selectModel(process.env));
+  shop.syncRewards(service);
+  const stop=scheduleReconciliation(async()=>{
+    await service.reconcile();
+    shop.syncRewards(service);
+  });
+  app.addHook('onClose',async()=>stop());
   console.log('Listening at', await app.listen({host:'127.0.0.1', port:c.PORT}));
   for (const signal of ['SIGINT','SIGTERM']) process.once(signal, () => void app.close());
 }

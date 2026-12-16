@@ -60,8 +60,8 @@ export default function Merchant(){
           <p className="my-3">{o.items.map(i=>i.quantity+' × '+i.name).join(', ')}</p>
           <p className="muted break-all">{o.customerWalletAddress||'No wallet provided. Approval requires a wallet.'}</p>
           <div className="flex gap-3 mt-4">
-            <button className="primary max-w-40" disabled={!!decision||!o.customerWalletAddress||!!o.reward} onClick={()=>decide(o,'confirm')}>
-              {decision===o.id?'Updating…':o.reward?.status??'Confirm'}</button>
+            <button className="primary max-w-40" disabled={!!decision||!o.customerWalletAddress||o.reward?.status==='pending'} onClick={()=>decide(o,'confirm')}>
+              {decision===o.id?'Updating…':o.reward?.status==='failed'?'Retry reward':o.reward?.status??'Confirm'}</button>
             <button className="outlineBtn" disabled={!!decision||o.reward?.status==='pending'} onClick={()=>decide(o,'reject')}>Reject</button>
           </div>
         </article>)}

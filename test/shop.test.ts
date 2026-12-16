@@ -65,3 +65,16 @@ it('uses only user-supplied wallet addresses and limits sessions and history',as
   expect(model.mock.calls.at(-1)![0].length).toBeLessThanOrEqual(21);
   expect(confirmOrder).not.toHaveBeenCalled();
 });
+it('syncs a pending shop approval to its recovered receipt and prevents a second payout',async()=>{
+  const {store,merchant,confirmOrder}=await fixture();
+  const {id}=store.create('owner',input,address);
+  const result={status:'pending' as const,txHash:'a'.repeat(64),rewardAmount:null};
+  confirmOrder.mockResolvedValueOnce(result);
+  expect((await merchant('/'+id+'/confirm')).statusCode).toBe(202);
+  expect((await merchant('/'+id+'/reject')).statusCode).toBe(409);
+  store.syncRewards({orderStatus:orderId=>({orderId,customerAddress:address,milestone:'order_confirmed',
+    ...result,status:'rewarded',rewardAmount:'2'})});
+  expect(store.status('owner',id).status).toBe('confirmed');
+  expect((await merchant('/'+id+'/confirm')).json().reward.status).toBe('rewarded');
+  expect(confirmOrder).toHaveBeenCalledTimes(1);
+});
