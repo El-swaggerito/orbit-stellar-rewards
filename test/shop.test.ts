@@ -43,7 +43,7 @@ it('denies hostile tool calls and model-supplied prices, then saves only a pendi
   expect(confirmOrder).not.toHaveBeenCalled();
   expect((await merchant('/'+id+'/confirm')).json().status).toBe('confirmed');
   await merchant('/'+id+'/confirm');
-  expect(confirmOrder).toHaveBeenCalledExactlyOnceWith({orderId:id,customerAddress:address,milestone:'order_confirmed'});
+  expect(confirmOrder).toHaveBeenCalledExactlyOnceWith({orderId:id,customerAddress:address,milestone:'order_medium'});
   expect((await merchant('/'+id+'/reject')).statusCode).toBe(409);
 });
 it('blocks walletless approval, rejection reversal and cross-session reads',async()=>{
@@ -72,7 +72,7 @@ it('syncs a pending shop approval to its recovered receipt and prevents a second
   confirmOrder.mockResolvedValueOnce(result);
   expect((await merchant('/'+id+'/confirm')).statusCode).toBe(202);
   expect((await merchant('/'+id+'/reject')).statusCode).toBe(409);
-  store.syncRewards({orderStatus:orderId=>({orderId,customerAddress:address,milestone:'order_confirmed',
+  store.syncRewards({orderStatus:orderId=>({orderId,customerAddress:address,milestone:'order_medium',
     ...result,status:'rewarded',rewardAmount:'2'})});
   expect(store.status('owner',id).status).toBe('confirmed');
   expect((await merchant('/'+id+'/confirm')).json().reward.status).toBe('rewarded');

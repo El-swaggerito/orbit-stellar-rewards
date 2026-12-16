@@ -12,6 +12,7 @@
     "start": "npm run build && node dist/src/server.js",
     "test": "vitest run --dir test",
     "demo": "node scripts/demo.mjs",
+    "campaign:setup-tiers": "npm run build && node scripts/setup-tiers.mjs",
     "demo:seed": "npm run build && node scripts/seed.mjs",
     "demo:chat": "npm run build && node scripts/demo-chat.mjs",
     "verify:chat": "npm run build && node scripts/verify-chat.mjs"

@@ -1,0 +1,8 @@
+{
+  "tiers": [
+    { "minNaira": 0, "milestone": "order_small", "rewardAmount": 1 },
+    { "minNaira": 3000, "milestone": "order_medium", "rewardAmount": 2 },
+    { "minNaira": 8000, "milestone": "order_large", "rewardAmount": 3 }
+  ],
+  "repeat": { "milestone": "repeat_customer", "rewardAmount": 4 }
+}

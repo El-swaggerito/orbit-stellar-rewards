@@ -5,6 +5,8 @@ import {z} from 'zod';
 import {ServiceError,type Result} from './rewards/store.js';
 import type {RewardsService} from './rewards/index.js';
 
+import {rules,selectTier} from './rewards/tiers.js';
+
 export const catalog=z.array(z.object({id:z.string(),name:z.string(),price:z.number().int().positive()}))
   .parse(JSON.parse(readFileSync('catalog.json','utf8')));
 export const draft=z.strictObject({
@@ -16,12 +18,13 @@ export const shopId=z.string().regex(/^shop-[a-f0-9-]{36}$/);
 type ShopOrder={
   id:string;customerName:string;customerContact:string;customerWalletAddress?:string;
   items:Array<{id:string;name:string;price:number;quantity:number}>;total:number;
-  status:'pending_merchant'|'confirmed'|'rejected';createdAt:string;reward?:Result;
+  status:'pending_merchant'|'confirmed'|'rejected';createdAt:string;reward?:Result;milestone?:string;
 };
 type Row={owner:string;order:ShopOrder};
 const owner=(session:string)=>createHash('sha256').update(session).digest('hex');
 
 export class ShopStore {
+  private readonly wallets=new Set<string>();
   private readonly active=new Set<string>();
   constructor(private dir:string){mkdirSync(dir,{recursive:true,mode:0o700})}
   private write(row:Row){
@@ -62,16 +65,18 @@ export class ShopStore {
       if(order.status!=='pending_merchant'||this.active.has(order.id))continue;
       const record=service.orderStatus(order.id);
       if(!record || record.customerAddress!==order.customerWalletAddress ||
-        record.milestone!=='order_confirmed')continue;
+        (order.milestone ? order.milestone!==record.milestone :
+          record.milestone!=='order_confirmed' && !rules.some(r=>r.milestone===record.milestone)))continue;
       const {status,txHash,rewardAmount}=record;
       if(order.reward?.status===status && order.reward.txHash===txHash)continue;
       const row=this.read(order.id);
+      row.order.milestone=record.milestone;
       row.order.reward={status,txHash,rewardAmount};
       if(status==='rewarded'||status==='already_rewarded')row.order.status='confirmed';
       this.write(row);
     }
   }
-  async decide(id:string,action:'confirm'|'reject',rewards:Pick<RewardsService,'confirmOrder'>){
+  async decide(id:string,action:'confirm'|'reject',rewards:Pick<RewardsService,'confirmOrder'> & Partial<Pick<RewardsService,'orderStatus'>>){
     const row=this.read(id), order=row.order;
     if(this.active.has(id))throw new ServiceError('Decision already in progress');
     if(order.status==='confirmed' && action==='confirm')return order;
@@ -83,12 +88,23 @@ export class ShopStore {
       return order;
     }
     if(!order.customerWalletAddress)throw new ServiceError('A customer wallet is required');
+    const wallet=order.customerWalletAddress;
+    if(this.wallets.has(wallet))throw new ServiceError('Another approval for this wallet is in progress');
+    const history=this.list().filter(o=>o.id!==id && o.customerWalletAddress===wallet);
+    if(history.some(o=>o.reward?.status==='pending'))
+      throw new ServiceError('Wait for the previous reward for this wallet to settle');
+    // Duplicate protection on chain includes the milestone. Keep the original
+    // selection on retry, including legacy receipts from before tiers.
+    const milestone=rewards.orderStatus?.(id)?.milestone ?? (order.reward?(order.milestone??'order_confirmed'):
+      selectTier(order.total,history.some(o=>o.status==='confirmed')).milestone);
+    this.wallets.add(wallet);
     this.active.add(id);
     try{
-      order.reward=await rewards.confirmOrder({orderId:id,customerAddress:order.customerWalletAddress,milestone:'order_confirmed'});
+      order.reward=await rewards.confirmOrder({orderId:id,customerAddress:wallet,milestone});
+      order.milestone=milestone;
       if(['rewarded','already_rewarded'].includes(order.reward.status))order.status='confirmed';
       this.write(row);
       return order;
-    }finally{this.active.delete(id)}
+    }finally{this.active.delete(id);this.wallets.delete(wallet)}
   }
 }

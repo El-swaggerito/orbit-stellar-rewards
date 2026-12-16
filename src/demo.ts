@@ -6,6 +6,7 @@ import {buildApp} from './app.js';
 import {selectModel} from './assistant/model.js';
 import type {Claims} from './claims.js';
 import type {Order} from './config.js';
+import {ruleFor} from './rewards/tiers.js';
 import {ShopStore} from './orders.js';
 import {OrderStore, ServiceError, type Result} from './rewards/store.js';
 
@@ -29,13 +30,13 @@ export function simulatedRewards(network:string, dir:string) {
     },
     async confirmOrder(order:Order):Promise<Result>{
       check(order.customerAddress);
-      if(order.milestone!=='order_confirmed')throw new ServiceError('Unknown milestone');
+      const {rewardAmount}=ruleFor(order.milestone);
       const saved=store.get(order);
       if(saved)return saved;
-      if(allocated>=100)throw new ServiceError('Demo funds exhausted');
-      const result:Result={status:'rewarded',rewardAmount:'2',txHash:null};
+      if(rewardAmount>100-allocated)throw new ServiceError('Demo funds exhausted');
+      const result:Result={status:'rewarded',rewardAmount:String(rewardAmount),txHash:null};
       if(!store.reserve(order,result))return store.get(order)!;
-      allocated+=2;
+      allocated+=rewardAmount;
       ticket=undefined;
       return result;
     },

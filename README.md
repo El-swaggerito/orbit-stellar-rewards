@@ -35,6 +35,21 @@ Small Nigerian food merchants often take orders in chat while preparing meals an
 
 **Why Stellar?** Low fees make small rewards practical, and fast settlement lets customers see a confirmed allocation soon after the merchant approves it. Customers can collect tokens directly in their wallets without card rails, while merchants keep their existing way of taking payment.
 
+## Reward tiers
+
+Only merchant confirmation selects a milestone. Orbit uses catalog prices and confirmed shop orders for the same wallet in this campaign’s local store. The assistant can explain eligibility through **How do rewards work?** but cannot select a tier or allocate rewards.
+
+| Eligibility | Milestone | AXRWD |
+| --- | --- | ---: |
+| First order under ₦3,000 | `order_small` | 1 |
+| First order ₦3,000–₦7,999 | `order_medium` | 2 |
+| First order ₦8,000 and above | `order_large` | 3 |
+| Second and later confirmed orders, any total | `repeat_customer` | 4 |
+
+The repeat rule replaces the size reward. A retry keeps the receipt’s original milestone. [rewards.config.json](rewards.config.json) sets ascending minimum totals in whole naira and positive whole AXRWD amounts. Restart after edits. Simulated mode reads these directly. Live payouts follow the contract rules.
+
+For live setup, configure `STELLAR_NETWORK=testnet`, `RPC_URL`, `CAMPAIGN_CONTRACT_ID`, `CAMPAIGN_ID` and `REWARD_TOKEN_ID`. Run `npm run campaign:setup-tiers` with the funded campaign owner saved as Stellar CLI identity `merchant`. This signs one testnet transaction per missing rule. It skips matching rules and stops on disabled or conflicting rules. Review any pending transaction before rerunning. Existing amounts cannot be overwritten by this command.
+
 ## Live architecture
 
 **Only merchant approval can allocate a reward for a shop order.** The AI can create a pending order. It gets no merchant credentials, signer, reward writer or arbitrary HTTP tool. The server reserves the shop- ID prefix, so the older authenticated integration endpoint cannot confirm a chat order.
@@ -65,6 +80,7 @@ Customer /claim → wallet signs separately → claim allocated AXRWD
 
 - [Assistant](src/assistant/) and [catalog](catalog.json) implement provider selection, session history and the four permitted tools.
 - [Shop orders](src/orders.ts) and [Fastify routes](src/app.ts) validate prices and separate pending orders from merchant-only actions.
+- [Tier selection](src/rewards/tiers.ts) and [campaign setup](scripts/setup-tiers.mjs) share the validated reward rules.
 - [Signer adapters](src/signer/) and [rewards service](src/rewards/) manage verifier signing, persistent receipts, retries and [RPC reconciliation](src/rewards/reconcile.ts).
 - [Claim validation](src/claims.ts) checks signed envelopes. The [shop](web/app/shop/), [merchant dashboard](web/app/merchant/) and [wallet claim page](web/app/claim/) use [server-side routes](web/app/api/).
 - [Demo and verification scripts](scripts/), [backend tests](test/) and [web tests](web/test/) exercise the flow.
@@ -84,7 +100,7 @@ Use Node 22.12+ for both terminals. Install with `npm ci` at the root and `npm c
 
 - Set a random `API_KEY` of at least 16 characters on both servers. Set a different `MERCHANT_PASSWORD` of at least 16 characters on the web server. Never expose them through public variables. Open `/merchant`, enter username `merchant` and the configured password, then select **Sign in**. Only the simulated demo shows a credentials panel. Use HTTPS outside loopback.
 - Set `WEB_ORIGIN=http://127.0.0.1:3001` on both servers and `BACKEND_URL=http://127.0.0.1:3080` on the web server. Use the exact browser origin.
-- Configure a funded, registered testnet verifier and the matching campaign and token. The example public address gives no signing access. Leave `ASSISTANT_SECRET` blank for Stellar CLI identity `assistant`, or supply its matching server-side secret.
+- Install the reward tiers above before accepting shop approvals. Configure a funded, registered testnet verifier and the matching campaign and token. The example public address gives no signing access. Leave `ASSISTANT_SECRET` blank for Stellar CLI identity `assistant`, or supply its matching server-side secret.
 - The default `openai_compatible` provider uses NEAR AI Cloud. Set `LLM_API_KEY` and `ASSISTANT_MODEL` in the backend only. The default URL is `https://cloud-api.near.ai/v1`. Missing live credentials or model return HTTP 503. Setting `ASSISTANT_PROVIDER=mock` alone replaces chat only and leaves real testnet actions enabled.
 - Run `npm start` at the root. In another terminal run `cd web && npm run build && npm start -- -p 3001`. Use [the recording guide](docs/DEMO.md) for the wallet flow.
 - Optional local reset with the API stopped: `npm run demo:seed` archives existing shop orders, keeps receipts and creates two pending samples for the configured testnet campaign. See [recovery guidance](docs/RECONCILIATION.md) before resetting.

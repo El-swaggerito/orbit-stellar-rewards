@@ -56,7 +56,8 @@ export default function Shop(){
       {demoWallet && <div className="flex flex-wrap gap-2">
         {lines.at(-1)?.text.includes('Reply "Place demo order"')?
           <button className="outlineBtn" disabled={busy} onClick={()=>send('Place demo order')}>Place demo order</button>:
-          <button className="outlineBtn" disabled={busy} onClick={()=>send('Demo order')}>Demo order</button>}
+          ['Demo order','Small order','Large order'].map(label=>
+            <button key={label} className="outlineBtn" disabled={busy} onClick={()=>send(label)}>{label}</button>)}
       </div>}
     </div>
     <form className="compose" onSubmit={submit}><input aria-label="Message" placeholder="Type your order…" maxLength={900} value={message}

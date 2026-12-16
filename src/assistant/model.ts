@@ -44,17 +44,25 @@ export function anthropic(key?:string,model?:string):Model|undefined{
 }
 
 // Scripted inputs keep the demo deterministic. No provider failure selects this mode.
-const demoPrompt='Demo order for Ada Demo (ada@example.test): one party jollof rice and one chilled zobo. Reply "Place demo order" to save it for merchant review.';
+const samples=[
+  {label:'Demo order',summary:'one party jollof rice and one chilled zobo',
+    items:[{id:'jollof',quantity:1},{id:'zobo',quantity:1}]},
+  {label:'Small order',summary:'one party jollof rice',items:[{id:'jollof',quantity:1}]},
+  {label:'Large order',summary:'four grilled chickens',items:[{id:'chicken',quantity:4}]}
+].map(sample=>({...sample,prompt:'Demo order for Ada Demo (ada@example.test): '+sample.summary+
+  '. Reply "Place demo order" to save it for merchant review.'}));
 const mock:Model=async history=>{
   const last=history.at(-1)?.content;
   const text=(text:string):Block[]=>[{type:'text',text}];
   const call=(name:string,input:unknown={}):Block[]=>[{type:'tool_use',id:'mock-'+name,name,input}];
   if(typeof last==='string'){
     const message=last.replace(/\nMy public rewards wallet is G[A-Z2-7]{55}$/,'').trim();
-    if(/^place demo order$/i.test(message) && history.at(-2)?.content===demoPrompt)
-      return call('create_order',{customerName:'Ada Demo',customerContact:'ada@example.test',
-        items:[{id:'jollof',quantity:1},{id:'zobo',quantity:1}]});
-    if(/^demo order$/i.test(message))return text(demoPrompt);
+    const previous=history.at(-2);
+    const selected=samples.find(s=>previous?.role==='assistant' && s.prompt===previous.content);
+    if(/^place demo order$/i.test(message) && selected)
+      return call('create_order',{customerName:'Ada Demo',customerContact:'ada@example.test',items:selected.items});
+    const sample=samples.find(s=>s.label.toLowerCase()===message.toLowerCase());
+    if(sample)return text(sample.prompt);
     const id=message.match(/^status (shop-[a-f0-9-]{36})$/i)?.[1];
     if(id)return call('get_order_status',{id});
     if(/^how do rewards work[?]?$/i.test(message))return call('get_reward_info');

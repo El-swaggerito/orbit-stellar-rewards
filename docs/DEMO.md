@@ -4,9 +4,13 @@
 
 Run `npm run demo`, then open [Merchant](http://127.0.0.1:3100/merchant). Under **Demo credentials**, select **Fill demo credentials**, then **Sign in**. Place a demo order in Shop, refresh the dashboard, and confirm the matching order. Choose **Sign out** to return to the form. All rewards in this mode are simulated. Use the testnet setup below to record a real receipt.
 
+### Show reward tiers
+
+Start a fresh demo. Click **How do rewards work?** in Shop. Choose **Demo order**, then **Place demo order**. Confirm the ₦3,100 order in Merchant. My rewards shows 2 AXRWD after choosing **Use demo wallet**. Leave the balance unclaimed. Place and approve **Small order** with the same wallet. Refresh the balance to show 6 AXRWD. The second order earned the 4 AXRWD repeat reward. To try a different first purchase, restart the demo and choose **Small order** (₦2,500, 1 AXRWD) or **Large order** (₦8,000, 3 AXRWD).
+
 ## Before recording
 
-Use the configured testnet servers from the [README](../README.md#how-to-run-one-command) with NEAR AI Cloud. The key-free walkthrough is a separate offline demo. Check that the campaign is active, the verifier is authorized, at least 2 AXRWD is available and the wallet has room under its lifetime cap. Fund the wallet with test XLM for fees and reserve. Note any existing claimable amount because a claim withdraws the whole campaign balance.
+Use the configured testnet servers from the [README](../README.md#how-to-run-one-command) with NEAR AI Cloud. The key-free walkthrough is a separate offline demo. Run the [tier setup](../README.md#reward-tiers) for the intended campaign first. Use a wallet with no previous confirmed shop orders for the 2 AXRWD example. Check that the campaign is active, the verifier is authorized, at least 2 AXRWD is available and the wallet has room under its lifetime cap. Fund the wallet with test XLM for fees and reserve. Note any existing claimable amount because a claim withdraws the whole campaign balance.
 
 Optionally run `npm run demo:seed` with the API stopped before starting the servers. It creates two background orders. Leave both alone. Privately open /merchant, enter username `merchant` and your configured merchant password, and select **Sign in**. The demo panel is hidden on testnet outside simulated mode. Hide notifications, extension settings and credentials. Open /shop, /merchant and /claim in separate tabs on the configured web origin. Use a fresh shop session. Keep the order ID visible when changing tabs. Trim network waits in the recording, preserving the real receipts.
 

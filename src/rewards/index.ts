@@ -4,6 +4,7 @@ import { Networks, TransactionBuilder, scValToNative, type xdr } from '@stellar/
 import type { Config, Order } from '../config.js';
 import { CliSigner, EnvSecretSigner, type Signer } from '../signer/index.js';
 import { reconcile, sorobanLookup, type Lookup } from './reconcile.js';
+import { ruleFor } from './tiers.js';
 import { OrderStore, ServiceError, type Result } from './store.js';
 
 export type Writer = Pick<StellarCampaignWriter, 'prepareVerifyAndAllocateReward' | 'submitSignedTransaction'>;
@@ -56,6 +57,8 @@ export class RewardsService {
   private async process(order: Order): Promise<Result> {
     const saved = this.store.get(order);
     if (saved && saved.status!=='failed') return saved;
+    // Retain the original integration milestone for existing API clients.
+    if(order.milestone!=='order_confirmed')ruleFor(order.milestone);
     let hash: string | null = null;
     try {
       const prepared = await this.writer.prepareVerifyAndAllocateReward({

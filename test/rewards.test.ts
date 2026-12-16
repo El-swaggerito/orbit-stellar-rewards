@@ -103,3 +103,10 @@ describe('order rewards', () => {
     } finally { await app.close(); }
   });
 });
+
+it('refuses unknown milestones before preparation or signing',async()=>{
+  const {service,prepare,submit}=fixture();
+  await expect(service.confirmOrder({...order,milestone:'unknown'})).rejects.toThrow('Unknown milestone');
+  expect(prepare).not.toHaveBeenCalled();
+  expect(submit).not.toHaveBeenCalled();
+});

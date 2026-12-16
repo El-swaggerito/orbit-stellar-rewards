@@ -1,4 +1,5 @@
 import {z} from 'zod';
+import {describeTiers} from '../rewards/tiers.js';
 import {address} from '../config.js';
 import {catalog,type ShopStore} from '../orders.js';
 import {ServiceError} from '../rewards/store.js';
@@ -53,7 +54,7 @@ export class Chat {
               case 'get_catalog':value={currency:'NGN',items:catalog};break;
               case 'get_order_status':value=this.store.status(sessionId,z.object({id:z.string()}).parse(call.input).id);break;
               case 'get_reward_info':
-                value={program:'A merchant-approved eligible order may earn testnet AXRWD. Claim separately in My rewards.',
+                value={program:describeTiers(),
                   claimable:s.wallet?(await this.read(s.wallet)).claimable:undefined};break;
               case 'create_order':{
                 const order=this.store.create(sessionId,call.input,s.wallet);
