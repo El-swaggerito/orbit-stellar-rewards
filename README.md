@@ -50,6 +50,14 @@ The repeat rule replaces the size reward. A retry keeps the receipt’s original
 
 For live setup, configure `STELLAR_NETWORK=testnet`, `RPC_URL`, `CAMPAIGN_CONTRACT_ID`, `CAMPAIGN_ID` and `REWARD_TOKEN_ID`. Run `npm run campaign:setup-tiers` with the funded campaign owner saved as Stellar CLI identity `merchant`. This signs one testnet transaction per missing rule. It skips matching rules and stops on disabled or conflicting rules. Review any pending transaction before rerunning. Existing amounts cannot be overwritten by this command.
 
+## Merchant campaign setup
+
+Sign in at **Merchant → Campaign setup**. Connect the campaign owner’s funded Stellar testnet wallet. Enter a name, a whole-token customer cap and an end date. Approve creation, transfer AXRWD from that wallet, approve the four reward tiers one at a time, then register the configured assistant. The wizard links each confirmed transaction to Stellar Expert. Keep the tab open and check receipts before retrying an interrupted setup.
+
+In `npm run demo`, choose **Use demo merchant wallet**. All seven approvals are simulated and the practice campaign stays separate from the demo shop. Live setup also leaves the running shop unchanged. Set `CAMPAIGN_ID` on the backend and restart to select a completed campaign. Startup identifies missing, disabled or incorrectly priced tiers.
+
+The live example uses campaign **3**, funded with **200 AXRWD** and capped at **50 AXRWD per customer**. The merchant signed setup transactions with the Stellar CLI keystore. The first chat purchase (₦3,100) earned 2 AXRWD under `order_medium`. See the [receipts](#contract-ids-and-transaction-hashes).
+
 ## Live architecture
 
 **Only merchant approval can allocate a reward for a shop order.** The AI can create a pending order. It gets no merchant credentials, signer, reward writer or arbitrary HTTP tool. The server reserves the shop- ID prefix, so the older authenticated integration endpoint cannot confirm a chat order.
@@ -68,7 +76,7 @@ Merchant /merchant → authenticated Next route → merchant API (API key)
                                                   ├─ Reject → no allocation
                                                   └─ Confirm → rewards service
                                                                ↓
-                                              Verifier signs → campaign 2
+                                              Verifier signs → configured campaign
 Customer /claim → wallet signs separately → claim allocated AXRWD
 ```
 
@@ -82,6 +90,7 @@ Customer /claim → wallet signs separately → claim allocated AXRWD
 - [Shop orders](src/orders.ts) and [Fastify routes](src/app.ts) validate prices and separate pending orders from merchant-only actions.
 - [Tier selection](src/rewards/tiers.ts) and [campaign setup](scripts/setup-tiers.mjs) share the validated reward rules.
 - [Signer adapters](src/signer/) and [rewards service](src/rewards/) manage verifier signing, persistent receipts, retries and [RPC reconciliation](src/rewards/reconcile.ts).
+- [Merchant setup](web/app/merchant/campaign-setup.tsx), [transaction checks](src/campaign.ts) and [practice campaigns](src/simulated-campaign.ts) keep signing in the merchant wallet.
 - [Claim validation](src/claims.ts) checks signed envelopes. The [shop](web/app/shop/), [merchant dashboard](web/app/merchant/) and [wallet claim page](web/app/claim/) use [server-side routes](web/app/api/).
 - [Demo and verification scripts](scripts/), [backend tests](test/) and [web tests](web/test/) exercise the flow.
 
@@ -120,7 +129,7 @@ One ₦3,100 order remained pending. The model declined price changes, unauthori
 
 ## Contract IDs and transaction hashes
 
-Stellar testnet campaigns 1 and 2 share the same contract. Each allocation below was 2 AXRWD. Claims withdraw the accumulated balance for a campaign. Rejected simulations have no transaction hash. The order-004 allocation run on December 15, 2026 returned the same hash for both calls. Claimable and lifetime earnings each rose from 2 to 4 AXRWD.
+Stellar testnet campaigns 1, 2 and 3 share the same contract. Each allocation below was 2 AXRWD. Claims withdraw the accumulated balance for a campaign. Rejected simulations have no transaction hash. The order-004 allocation run on December 15, 2026 returned the same hash for both calls. Claimable and lifetime earnings each rose from 2 to 4 AXRWD.
 
 | Item | ID or transaction hash |
 | --- | --- |
@@ -150,14 +159,22 @@ Stellar testnet campaigns 1 and 2 share the same contract. Each allocation below
 | Campaign 2 · customer enables AXRWD | [5d60e7eedde3526868186cebe3269fc02a222487ebf743387354d1939c62ecfe](https://stellar.expert/explorer/testnet/tx/5d60e7eedde3526868186cebe3269fc02a222487ebf743387354d1939c62ecfe) |
 | Campaign 2 · claim 2 AXRWD after order-005 | [e2b7a1b9f42490de21e550530df61e5e921ced06becfaffe84f58c8188a3e1cd](https://stellar.expert/explorer/testnet/tx/e2b7a1b9f42490de21e550530df61e5e921ced06becfaffe84f58c8188a3e1cd) |
 | Campaign 2 · merchant-approved chat allocation | [c19cdd72d1827117e582b76bf329e7e2c2f71e3c89f9b4e1ea316137a4b50f62](https://stellar.expert/explorer/testnet/tx/c19cdd72d1827117e582b76bf329e7e2c2f71e3c89f9b4e1ea316137a4b50f62) |
+| Campaign 3 · create · cap 50 AXRWD | [2dfbf510e7cb3752b3fe7bc7169109842c55515a0f2ad590d3fe286a65039e94](https://stellar.expert/explorer/testnet/tx/2dfbf510e7cb3752b3fe7bc7169109842c55515a0f2ad590d3fe286a65039e94) |
+| Campaign 3 · fund 200 AXRWD | [1e50285f6da77ec5e8a475968e6fc457ffa58d25df457a986fa9e569ec56a30a](https://stellar.expert/explorer/testnet/tx/1e50285f6da77ec5e8a475968e6fc457ffa58d25df457a986fa9e569ec56a30a) |
+| Campaign 3 · order_small · 1 AXRWD | [a91ebe964087aee44c794e70c059ff17d133a64aec198af14d40301f47aa7096](https://stellar.expert/explorer/testnet/tx/a91ebe964087aee44c794e70c059ff17d133a64aec198af14d40301f47aa7096) |
+| Campaign 3 · order_medium · 2 AXRWD | [986df1afba5b1b9538c9dc83c01ca0c2c730807152a4e1e956ace7172982bd7d](https://stellar.expert/explorer/testnet/tx/986df1afba5b1b9538c9dc83c01ca0c2c730807152a4e1e956ace7172982bd7d) |
+| Campaign 3 · order_large · 3 AXRWD | [7e56f5539ddedc4e7600dbb155d281d3e6cfb57cf0487a3baa74bd10c1fe972f](https://stellar.expert/explorer/testnet/tx/7e56f5539ddedc4e7600dbb155d281d3e6cfb57cf0487a3baa74bd10c1fe972f) |
+| Campaign 3 · repeat_customer · 4 AXRWD | [c3836ebcfb795f073717e310586a2bab5ced4d30db5dae3114262c6afa303c61](https://stellar.expert/explorer/testnet/tx/c3836ebcfb795f073717e310586a2bab5ced4d30db5dae3114262c6afa303c61) |
+| Campaign 3 · register verifier | [05f0c2155552fe99462fbb1946500d92f8f0a3cd80c53dd402fb512f2b41076b](https://stellar.expert/explorer/testnet/tx/05f0c2155552fe99462fbb1946500d92f8f0a3cd80c53dd402fb512f2b41076b) |
+| Campaign 3 · chat order · 2 AXRWD allocated | [4020cd716305ec31dae15ae58f697c3d01bdab34be8c41ef038197534955e1e3](https://stellar.expert/explorer/testnet/tx/4020cd716305ec31dae15ae58f697c3d01bdab34be8c41ef038197534955e1e3) |
 
 ## Known limitations
 
 - Mock chat follows a fixed demo script. Offline tests simulate model responses, reward submission and wallet interactions. See [live verification](#live-verification) for real provider and testnet runs.
 
-- Testnet only. Campaign 2 expires January 14, 2027 at 13:46:08 UTC. Contract state may disappear after testnet resets.
+- Testnet only. Campaign 3 expires January 15, 2027 at 13:23:16 UTC. Contract state may disappear after testnet resets.
 - Keep the data directory on persistent local storage. This is a single-instance service with an in-memory rate limit and a local filesystem supporting hard links. Separate instances without shared state cannot enforce the same order ID across different milestones.
 - Merchant login uses one shared password. Five failed sign-ins in a minute temporarily block the shared account on this server. Signed sessions expire after eight hours. There are no individual staff accounts or customer notifications. Customers must revisit the shop or rewards page for updates.
 - RPC outages can delay reconciliation. Keep the local receipts and never reset the store to bypass a pending transaction.
-- The caller is responsible for checking that the order is genuine. The service does not integrate with a payment processor or manage campaigns. Only the customer signs receiving permissions and claims.
+- The caller is responsible for checking that the order is genuine. The service does not integrate with a payment processor. Only the customer signs receiving permissions and claims.
 - The CLI signer was used for the live write. The environment signer was exercised offline. The CLI signer runs synchronously and is intended for local development.

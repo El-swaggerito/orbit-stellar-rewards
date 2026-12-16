@@ -1,3 +1,4 @@
+import {liveCampaign} from './campaign.js';
 import {scheduleReconciliation} from './rewards/reconcile.js';
 import {selectModel} from './assistant/model.js';
 import {ShopStore} from './orders.js';
@@ -10,7 +11,7 @@ async function start() {
   const c = config();
   const service = await connect(c);
   const shop=new ShopStore('data/orders/'+c.CAMPAIGN_CONTRACT_ID+'/'+c.CAMPAIGN_ID);
-  const app = await buildApp(service,c.API_KEY,c.WEB_ORIGIN,liveClaims(c),shop,selectModel(process.env));
+  const app = await buildApp(service,c.API_KEY,c.WEB_ORIGIN,liveClaims(c),shop,selectModel(process.env),liveCampaign(c));
   shop.syncRewards(service);
   const stop=scheduleReconciliation(async()=>{
     await service.reconcile();
@@ -21,7 +22,7 @@ async function start() {
   for (const signal of ['SIGINT','SIGTERM']) process.once(signal, () => void app.close());
 }
 start().catch((e: Error) => {
-  console.error(/^(Invalid settings:|Invalid ASSISTANT_SECRET|Signer address mismatch|Stellar CLI keystore|Campaign reward token mismatch)/.test(e.message)
+  console.error(/^(Campaign tier check failed|Invalid settings:|Invalid ASSISTANT_SECRET|Signer address mismatch|Stellar CLI keystore|Campaign reward token mismatch)/.test(e.message)
     ? e.message : 'Startup failed. Check RPC, campaign configuration and port.');
   process.exitCode = 1;
 });

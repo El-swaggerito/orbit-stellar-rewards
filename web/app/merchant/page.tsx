@@ -1,4 +1,5 @@
 'use client';
+import {CampaignSetup} from './campaign-setup';
 import {demoWallet} from '../../lib/demo';
 import {useCallback,useEffect,useState} from 'react';
 import {ArrowUpRight,ArrowDownLeft,CalendarDays,ChartPie,CheckCheck,RefreshCw,LogOut,Wallet} from 'lucide-react';
@@ -50,10 +51,11 @@ export default function Merchant(){
       <h1>{s?.name || 'Campaign overview'}</h1></div>
       <div className="flex gap-2"><button className="outlineBtn" onClick={refresh} disabled={busy}><RefreshCw size={16} className={busy?'animate-spin':''}/>Refresh</button>
       <button className="outlineBtn" onClick={signOut}><LogOut size={16}/>Sign out</button></div></div>
+    <CampaignSetup/>
     {error && <p className="alert" role="alert">Could not load campaign data. Try refreshing.</p>}
     {!s && busy && <p role="status">Loading campaign…</p>}
     {s && data && <>
-      <div className="flex flex-wrap items-center gap-4 mb-7 text-sm text-slate-600">
+      <div className="flex flex-wrap items-center gap-4 my-7 text-sm text-slate-600">
         <span className="badge"><i/>{s.status}</span><span className="flex items-center gap-2"><CalendarDays size={16}/> Ends {date(s.endTime*1000)} UTC</span></div>
       <section className="grid grid-cols-2 lg:grid-cols-4 gap-3 md:gap-5">
         {([['Funded',s.funded,Wallet],['Allocated',s.allocated,ChartPie],['Claimed',s.claimed,CheckCheck],['Unused',s.availableUnusedFunds,ArrowDownLeft]] as const).map(([label,value,Icon])=>

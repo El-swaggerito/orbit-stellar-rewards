@@ -1,5 +1,6 @@
+import {decode,invalid,verifySignature} from './envelope.js';
 import { StellarCampaignReader, StellarCampaignWriter } from '@axionvera/core';
-import { Account, Asset, BASE_FEE, Keypair, Networks, Operation, Transaction,
+import { Account, Asset, BASE_FEE, Keypair, Networks, Operation,
   TransactionBuilder, rpc, xdr } from '@stellar/stellar-sdk';
 import { z } from 'zod';
 import { address, type Config } from './config.js';
@@ -21,15 +22,6 @@ export interface ClaimIO {
   prepare(customer: string): Promise<string>;
   submit(customer: string, signed: string): Promise<{hash:string; status:string}>;
 }
-function invalid(): never { throw new ServiceError('Invalid, expired or changed transaction. Prepare again.',400); }
-function decode(envelope: string) {
-  try {
-    const tx = TransactionBuilder.fromXDR(envelope, network);
-    if (!(tx instanceof Transaction) || tx.toXDR() !== envelope) return invalid();
-    return tx;
-  } catch { return invalid(); }
-}
-
 export class Claims {
   private readonly issued = new Map<string,{customer:string; step:Submission['step']; expires:number}>();
   constructor(private readonly io: ClaimIO, private readonly contractId:string, private readonly campaignId:bigint) {}
@@ -70,10 +62,7 @@ export class Claims {
     const issued = this.issued.get(hash);
     if (!issued || issued.expires <= Date.now() || issued.step !== step || tx.source !== issued.customer ||
       tx.signatures.length !== 1) invalid();
-    const key = Keypair.fromPublicKey(issued.customer);
-    const sig = tx.signatures[0]!;
-    if (!key.signatureHint().equals(sig.hint()) || sig.signature().length !== 64 ||
-        !key.verify(tx.hash(),sig.signature())) invalid();
+    verifySignature(tx,issued.customer);
     this.issued.delete(hash);
     const receipt = await this.io.submit(issued.customer,signedXdr);
     if (receipt.hash !== hash) throw new ServiceError('Unexpected transaction receipt',502);

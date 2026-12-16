@@ -98,3 +98,21 @@ it('rejects wrong credentials without cookies and throttles the shared account f
   vi.advanceTimersByTime(60001);
   await signIn();
 });
+
+import {POST as campaignPost} from '../app/api/merchant/campaign/[action]/route';
+it('guards wizard actions, validates the route and only sends the API key upstream',async()=>{
+  vi.stubEnv('BACKEND_URL','http://localhost:3081');
+  const upstream=vi.fn().mockResolvedValue(Response.json({step:'create',unsignedXdr:'mock'}));
+  vi.stubGlobal('fetch',upstream);
+  const request=(cookie:string,site=origin,action='prepare-create')=>campaignPost(new Request(origin+'/api/merchant/campaign/'+action,
+    {method:'POST',headers:{cookie,origin:site,'content-type':'application/json'},body:'{}'}),{params:Promise.resolve({action})});
+  expect((await request('')).status).toBe(401);
+  const cookie=await signIn();
+  expect((await request(cookie,'https://other.example','submit')).status).toBe(403);
+  expect((await request(cookie,origin,'withdraw')).status).toBe(404);
+  expect(upstream).not.toHaveBeenCalled();
+  const response=await request(cookie);
+  expect(await response.json()).toEqual({step:'create',unsignedXdr:'mock'});
+  expect(upstream.mock.calls[0][0].pathname).toBe('/merchant/campaign/prepare-create');
+  expect(upstream.mock.calls[0][1].headers.get('x-api-key')).toBe('mock-private-value');
+});

@@ -1,4 +1,5 @@
 // Only the local demo launcher imports this adapter. The live server always uses connect().
+import {simulatedCampaign} from './simulated-campaign.js';
 import {randomUUID} from 'node:crypto';
 import {join} from 'node:path';
 import {StrKey} from '@stellar/stellar-sdk';
@@ -69,5 +70,6 @@ export function simulatedRewards(network:string, dir:string) {
 
 export function buildDemo(network:string,dir:string,internalKey:string,origin:string){
   const {service,claims}=simulatedRewards(network,dir);
-  return buildApp(service,internalKey,origin,claims,new ShopStore(join(dir,'orders')),selectModel({ASSISTANT_PROVIDER:'mock'}));
+  return buildApp(service,internalKey,origin,claims,new ShopStore(join(dir,'orders')),selectModel({ASSISTANT_PROVIDER:'mock'}),
+    simulatedCampaign(network,demoAddress));
 }

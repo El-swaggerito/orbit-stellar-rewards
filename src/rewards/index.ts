@@ -1,3 +1,4 @@
+import {requireTiers} from './setup-tiers.js';
 import { StellarCampaignReader, StellarCampaignWriter, CampaignContractError,
   extractCampaignContractErrorCode, CAMPAIGN_CONTRACT_ERRORS } from '@axionvera/core';
 import { Networks, TransactionBuilder, scValToNative, type xdr } from '@stellar/stellar-sdk';
@@ -112,6 +113,7 @@ export async function connect(c: Config, dir = 'data') {
   const reader = new StellarCampaignReader(options);
   if ((await reader.getCampaign(c.CAMPAIGN_ID)).rewardToken !== c.REWARD_TOKEN_ID)
     throw new Error('Campaign reward token mismatch');
+  await requireTiers(c.CAMPAIGN_ID,reader);
   return new RewardsService(c.CAMPAIGN_ID, reader, new StellarCampaignWriter(options), signer,
     new OrderStore(dir + '/' + c.CAMPAIGN_CONTRACT_ID + '/' + c.CAMPAIGN_ID),
     sorobanLookup(c.RPC_URL,c.CAMPAIGN_CONTRACT_ID,c.CAMPAIGN_ID));

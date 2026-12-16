@@ -4,6 +4,12 @@
 
 Run `npm run demo`, then open [Merchant](http://127.0.0.1:3100/merchant). Under **Demo credentials**, select **Fill demo credentials**, then **Sign in**. Place a demo order in Shop, refresh the dashboard, and confirm the matching order. Choose **Sign out** to return to the form. All rewards in this mode are simulated. Use the testnet setup below to record a real receipt.
 
+### Show campaign setup
+
+In Merchant, expand **Campaign setup** and choose **Use demo merchant wallet**. Name the campaign “Weekend rewards”, keep the 50 AXRWD cap and a future end date, then click **Create campaign**. Fund it with 200 AXRWD. Click **Apply tier** for each of the four amounts, then **Register assistant**. Show the seven simulated receipts and the campaign summary. This rehearsal leaves the demo shop intact.
+
+For a live walkthrough, use the existing campaign 3 and its [Stellar Expert receipts](../README.md#contract-ids-and-transaction-hashes). Creating another campaign requires seven new wallet approvals and a separate transfer of test tokens.
+
 ### Show reward tiers
 
 Start a fresh demo. Click **How do rewards work?** in Shop. Choose **Demo order**, then **Place demo order**. Confirm the ₦3,100 order in Merchant. My rewards shows 2 AXRWD after choosing **Use demo wallet**. Leave the balance unclaimed. Place and approve **Small order** with the same wallet. Refresh the balance to show 6 AXRWD. The second order earned the 4 AXRWD repeat reward. To try a different first purchase, restart the demo and choose **Small order** (₦2,500, 1 AXRWD) or **Large order** (₦8,000, 3 AXRWD).

@@ -54,3 +54,18 @@ Fastify limits each IP to 60 requests per minute. Validation, authentication and
 In testnet mode, preparation checks AXRWD receiving permission and the claimable balance. The customer reviews and signs each step independently. Only the exact prepared envelope and one matching account signature can be relayed. Preparations expire after three minutes and are lost on restart. Fee bumps and multisig are unsupported. Check Stellar Expert before retrying uncertain submissions.
 
 Simulated mode uses an isolated account and a single-use local receipt. Its claim payload cannot be submitted to Stellar.
+
+## Merchant campaign setup
+
+Fastify requires `x-api-key` for every route below. The web app uses the corresponding `/api/merchant/campaign/` routes with a merchant session and same-origin JSON for writes. The assistant has no setup tool.
+
+| Route under `/merchant/campaign/` | Input or result |
+| --- | --- |
+| GET options | Server-selected verifier, tier names and amounts, simulated flag |
+| POST prepare-create | `merchantAddress`, `name`, `perCustomerCap`, future Unix `endTime` in seconds |
+| POST prepare-fund | `merchantAddress`, `campaignId`, `amount` |
+| POST prepare-add-rules | `merchantAddress`, `campaignId`, one configured `milestone` |
+| POST prepare-add-verifier | `merchantAddress`, `campaignId` |
+| POST submit | Original `step` and wallet-signed `signedXdr`. Returns status, campaign ID and transaction hash. |
+
+Use decimal strings for IDs and positive whole AXRWD numbers for amounts. Preparation returns `step`, `unsignedXdr` and `simulated`. The server checks campaign ownership and token, fixes the tier amounts and verifier, and accepts only a single matching operation on the configured contract. Sign with the source account on testnet within 180 seconds. A valid submission consumes its request before RPC submission. If confirmation is uncertain, check Stellar Expert before repeating any transfer. A restart clears unsigned requests. Simulated receipts use local tickets and have no transaction hash.

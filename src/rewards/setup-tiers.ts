@@ -35,3 +35,18 @@ export async function installRules(campaignId:bigint,token:string,
     if(receipt.status!=='success')throw Error('Rule not confirmed');
   }
 }
+
+export async function requireTiers(id:bigint, reader:Pick<StellarCampaignReader,'getActivationRule'>){
+  const issues=await Promise.all(rules.map(async ({milestone,rewardAmount})=>{
+    try{
+      const rule=await reader.getActivationRule(id,milestone);
+      if(!rule.enabled)return milestone+' (disabled)';
+      if(rule.rewardAmount!==BigInt(rewardAmount)*10_000_000n)return milestone+' (amount mismatch)';
+    }catch(error){
+      if(error instanceof CampaignContractError && error.contractCode===12)return milestone+' (missing)';
+      throw error;
+    }
+  }));
+  if(issues.some(Boolean))throw Error('Campaign tier check failed for '+id+': '+issues.filter(Boolean).join(', ')+
+    '. Check rewards.config.json and run npm run campaign:setup-tiers for missing rules.');
+}
