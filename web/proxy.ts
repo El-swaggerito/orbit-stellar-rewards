@@ -2,7 +2,7 @@ import {NextResponse,type NextRequest} from 'next/server';
 import {authenticated} from './lib/merchant';
 
 export function proxy(req:NextRequest){
-  const response=authenticated(req)?NextResponse.next():NextResponse.redirect(new URL('/sign-in',req.url));
+  const response=authenticated(req)?NextResponse.next():NextResponse.redirect(new URL('/sign-in',process.env.WEB_ORIGIN || req.url));
   response.headers.set('Cache-Control','private, no-store');
   return response;
 }

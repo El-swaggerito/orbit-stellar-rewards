@@ -24,7 +24,7 @@ const internalKey=randomUUID();
 let api,child;
 try{
   // Never load a developer's web/.env.local or overwrite their live Next build.
-  for(const file of ['app','lib','package.json','tsconfig.json','next-env.d.ts','next.config.mjs','postcss.config.mjs','proxy.ts']){
+  for(const file of ['app','lib','scripts','package.json','tsconfig.json','next-env.d.ts','next.config.mjs','postcss.config.mjs','proxy.ts']){
     cpSync(join('web',file),join(web,file),{recursive:true});
   }
   symlinkSync(resolve('web/node_modules'),join(web,'node_modules'),'junction');
@@ -37,7 +37,7 @@ try{
   };
   const next='node_modules/next/dist/bin/next';
   console.log('Building the isolated demo web app…');
-  execFileSync(process.execPath,[next,'build','--webpack'],options);
+  execFileSync(process.execPath,['scripts/build.mjs'],options);
   child=spawn(process.execPath,[next,'start','-H','127.0.0.1','-p','3100'],options);
   console.log('\nSimulated mode · temporary data · no external transactions');
   console.log('Shop',webOrigin+'/shop','\nMerchant',webOrigin+'/merchant','\nClaim',webOrigin+'/claim');
