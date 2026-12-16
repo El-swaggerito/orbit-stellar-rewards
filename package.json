@@ -5,12 +5,13 @@
   "type": "module",
   "license": "MIT",
   "engines": {
-    "node": ">=20.19.0 <21"
+    "node": ">=22.12.0"
   },
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "start": "npm run build && node dist/src/server.js",
     "test": "vitest run --dir test",
+    "demo": "node scripts/demo.mjs",
     "demo:seed": "npm run build && node scripts/seed.mjs",
     "demo:chat": "npm run build && node scripts/demo-chat.mjs",
     "verify:chat": "npm run build && node scripts/verify-chat.mjs"
