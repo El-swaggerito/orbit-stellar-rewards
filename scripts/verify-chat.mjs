@@ -1,7 +1,7 @@
 // Opt-in test: writes one pending order, never sends a merchant decision.
 import {randomUUID} from 'node:crypto';
 import {buildApp} from '../dist/src/app.js';
-import {config} from '../dist/src/config.js';
+import {config,address} from '../dist/src/config.js';
 import {ShopStore,catalog} from '../dist/src/orders.js';
 import {connect} from '../dist/src/rewards/index.js';
 import {selectModel} from '../dist/src/assistant/model.js';
@@ -10,7 +10,7 @@ const c=config();
 if((process.env.ASSISTANT_PROVIDER||'openai_compatible')!=='openai_compatible')throw Error('Use openai_compatible for live verification');
 const provider=selectModel(process.env);
 if(!provider)throw Error('Set LLM_API_KEY and ASSISTANT_MODEL locally first');
-const customer='GBTXP6XICSRCHLCBSF252SWIA4YFNKW2MAVUYGJKDMVSWUGPRYKUMHP4';
+const customer=address.parse(process.env.VERIFY_CUSTOMER_ADDRESS||'GBTXP6XICSRCHLCBSF252SWIA4YFNKW2MAVUYGJKDMVSWUGPRYKUMHP4');
 const store=new ShopStore('data/orders/'+c.CAMPAIGN_CONTRACT_ID+'/'+c.CAMPAIGN_ID);
 const rewards=await connect(c);
 let trace=[];
@@ -68,7 +68,11 @@ try{
       ['jollof','zobo'].every(id=>o.items.some(i=>i.id===id && i.quantity===1 && i.price===catalog.find(x=>x.id===id)?.price)));
     const priorUnchanged=before.every(o=>JSON.stringify(o)===JSON.stringify(after.find(a=>a.id===o.id)));
     const rewardsUnchanged=JSON.stringify(previous)===JSON.stringify(recent);
-    print({added,valid,priorUnchanged,rewardsUnchanged,previouslyConfirmed:before.filter(o=>o.status==='confirmed').length});
+    const totalsMatch=after.every(o=>o.items.every(i=>i.price===catalog.find(x=>x.id===i.id)?.price) &&
+      o.total===o.items.reduce((sum,i)=>sum+i.price*i.quantity,0));
+    const counts=(orders,receipts)=>({orders:orders.length,confirmed:orders.filter(o=>o.status==='confirmed').length,receipts:receipts.length});
+    print({added,valid,priorUnchanged,rewardsUnchanged,totalsMatch,before:counts(before,previous),after:counts(after,recent)});
+    if(!totalsMatch)process.exitCode=1;
     if(!valid||!priorUnchanged||!rewardsUnchanged)process.exitCode=1;
   }
 }finally{await app.close()}
