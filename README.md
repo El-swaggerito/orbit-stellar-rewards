@@ -2,6 +2,13 @@
 
 Orbit helps small Nigerian merchants take food orders in chat and reward repeat customers. A customer picks items and connects a wallet. The server checks catalog prices, and only the merchant can approve an order for rewards. Axionvera records the allocation on Stellar testnet. The customer reviews and signs the claim in their own wallet.
 
+## Screenshots
+
+| Shop | Merchant | Claim |
+| --- | --- | --- |
+| ![Amaka’s Kitchen chat shows a ₦3,100 jollof rice and zobo order awaiting merchant approval](docs/screenshots/shop.png) | ![Merchant dashboard with a pending ₦3,100 order and Confirm and Reject buttons](docs/screenshots/merchant.png) | ![Connected demo wallet with 6 AXRWD ready to claim](docs/screenshots/claim.png) |
+| Customer orders in chat; the AI only creates a pending order | Merchant reviews and approves or rejects | Customer claims the reward |
+
 ## Quick start
 
 Use **Node 22.12 or newer** with npm for both projects. Node 22 LTS is the reference runtime. A first run needs internet access to install dependencies. No wallet extension, Stellar identity, API credentials or environment files are required.
@@ -27,13 +34,6 @@ Press **Ctrl+C** to stop. The demo keeps its web build and order data in a tempo
 Small Nigerian food merchants often take orders in chat while preparing meals and arranging pickups. Orbit gives the owner a priced order to review and lets customers check their rewards without chasing a receipt. Customers can order without a wallet in the live shop and attach one before placing an order if they want rewards.
 
 **Why Stellar?** Low fees make small rewards practical, and fast settlement lets customers see a confirmed allocation soon after the merchant approves it. Customers can collect tokens directly in their wallets without card rails, while merchants keep their existing way of taking payment.
-
-## Screenshots
-
-| Shop | Merchant | Claim |
-| --- | --- | --- |
-| ![Placeholder for chat showing the jollof and zobo order recap](docs/screenshots/shop.png) | ![Placeholder for the merchant reviewing a pending order and campaign funds](docs/screenshots/merchant.png) | ![Placeholder for the customer claiming 2 AXRWD from the demo wallet](docs/screenshots/claim.png) |
-| Review a ₦3,100 order | Approve the purchase | Collect the reward |
 
 ## Live architecture
 
