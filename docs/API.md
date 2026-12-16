@@ -2,7 +2,13 @@
 
 [Overview](../README.md) · [Transaction recovery](RECONCILIATION.md)
 
-These paths are relative to the configured Fastify service (default `http://127.0.0.1:3080`). Send JSON for POST requests. The web app proxies merchant requests through Next.js after HTTP Basic authentication. The server holds `API_KEY`. Never give it to a browser. Merchant changes also require a matching web origin and JSON content type.
+These paths are relative to the configured Fastify service (default `http://127.0.0.1:3080`). Send JSON for POST requests. The web app proxies merchant requests through Next.js after validating a signed merchant session. The server holds `API_KEY`. Never give it to a browser. Merchant changes also require a matching web origin and JSON content type.
+
+## Web sign-in
+
+Unauthenticated visits to `/merchant` redirect to `/sign-in`. On the Next.js origin, POST `/api/session` with JSON `{username,password}` to sign in as `merchant`. DELETE the same route to clear the cookie. Both requests require the configured Origin and JSON content type. The eight-hour cookie uses HttpOnly and SameSite Strict, with Secure required outside loopback. Rotating the server password or API key invalidates sessions.
+
+The single server limits the shared account to five failed attempts per rolling minute. A 429 includes Retry-After in seconds. Merchant API routes return 401 for missing or expired sessions and 403 for cross-origin decisions.
 
 ## Endpoints
 

@@ -15,7 +15,7 @@ npm run demo
 Wait for Next.js to report **Ready**. The launcher installs missing dependencies, builds both apps and prints the local merchant login. Use the exact host below. Every page shows **Simulated mode** in the footer.
 
 1. [Shop](http://127.0.0.1:3100/shop) — Choose **Show the menu**, **Demo order**, then **Place demo order**. One jollof and one zobo cost ₦3,100. A sample wallet is connected automatically.
-2. [Merchant](http://127.0.0.1:3100/merchant) — Sign in using the demo credentials printed in the terminal. Check Ada’s order and choose **Confirm**. Accept the prompt to allocate 2 simulated AXRWD.
+2. [Merchant](http://127.0.0.1:3100/merchant) — On the sign-in page, select **Fill demo credentials**, then **Sign in**. Check Ada’s order and choose **Confirm**. Accept the prompt to allocate 2 simulated AXRWD. Use **Sign out** when finished.
 3. [My rewards](http://127.0.0.1:3100/claim) — Choose **Use demo wallet**, then **Claim 2 AXRWD**. The available amount drops to zero and lifetime earnings stay at 2. Refresh the merchant page to see the claimed total.
 
 Press **Ctrl+C** to stop. The demo keeps its web build and order data in a temporary folder. It uses scripted replies, a simulated writer restricted to testnet configuration and a local claim receipt. No transactions leave your computer. The fixed demo login is public and must never be reused for a live deployment.
@@ -82,7 +82,7 @@ For the isolated local walkthrough use `npm run demo`. For a terminal-only walkt
 
 Use Node 22.12+ for both terminals. Install with `npm ci` at the root and `npm ci --prefix web`. Copy `.env.example` to `.env` and `web/.env.example` to `web/.env.local`. Keep both files private.
 
-- Set a random `API_KEY` of at least 16 characters on both servers. Set a different `MERCHANT_PASSWORD` of at least 16 characters on the web server. Never expose them through public variables.
+- Set a random `API_KEY` of at least 16 characters on both servers. Set a different `MERCHANT_PASSWORD` of at least 16 characters on the web server. Never expose them through public variables. Open `/merchant`, enter username `merchant` and the configured password, then select **Sign in**. Only the simulated demo shows a credentials panel. Use HTTPS outside loopback.
 - Set `WEB_ORIGIN=http://127.0.0.1:3001` on both servers and `BACKEND_URL=http://127.0.0.1:3080` on the web server. Use the exact browser origin.
 - Configure a funded, registered testnet verifier and the matching campaign and token. The example public address gives no signing access. Leave `ASSISTANT_SECRET` blank for Stellar CLI identity `assistant`, or supply its matching server-side secret.
 - The default `openai_compatible` provider uses NEAR AI Cloud. Set `LLM_API_KEY` and `ASSISTANT_MODEL` in the backend only. The default URL is `https://cloud-api.near.ai/v1`. Missing live credentials or model return HTTP 503. Setting `ASSISTANT_PROVIDER=mock` alone replaces chat only and leaves real testnet actions enabled.
@@ -141,7 +141,7 @@ Stellar testnet campaigns 1 and 2 share the same contract. Each allocation below
 
 - Testnet only. Campaign 2 expires January 14, 2027 at 13:46:08 UTC. Contract state may disappear after testnet resets.
 - Keep the data directory on persistent local storage. This is a single-instance service with an in-memory rate limit and a local filesystem supporting hard links. Separate instances without shared state cannot enforce the same order ID across different milestones.
-- Merchant login uses one shared password. There are no individual staff accounts or customer notifications. Customers must revisit the shop or rewards page for updates.
+- Merchant login uses one shared password. Five failed sign-ins in a minute temporarily block the shared account on this server. Signed sessions expire after eight hours. There are no individual staff accounts or customer notifications. Customers must revisit the shop or rewards page for updates.
 - RPC outages can delay reconciliation. Keep the local receipts and never reset the store to bypass a pending transaction.
 - The caller is responsible for checking that the order is genuine. The service does not integrate with a payment processor or manage campaigns. Only the customer signs receiving permissions and claims.
 - The CLI signer was used for the live write. The environment signer was exercised offline. The CLI signer runs synchronously and is intended for local development.

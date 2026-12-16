@@ -1,10 +1,14 @@
 # Orbit · three-minute recording script
 
+## Sign-in for the simulated walkthrough
+
+Run `npm run demo`, then open [Merchant](http://127.0.0.1:3100/merchant). Under **Demo credentials**, select **Fill demo credentials**, then **Sign in**. Place a demo order in Shop, refresh the dashboard, and confirm the matching order. Choose **Sign out** to return to the form. All rewards in this mode are simulated. Use the testnet setup below to record a real receipt.
+
 ## Before recording
 
 Use the configured testnet servers from the [README](../README.md#how-to-run-one-command) with NEAR AI Cloud. The key-free walkthrough is a separate offline demo. Check that the campaign is active, the verifier is authorized, at least 2 AXRWD is available and the wallet has room under its lifetime cap. Fund the wallet with test XLM for fees and reserve. Note any existing claimable amount because a claim withdraws the whole campaign balance.
 
-Optionally run `npm run demo:seed` with the API stopped before starting the servers. It creates two background orders. Leave both alone. Pre-authenticate the merchant tab privately and hide notifications, extension settings and credentials. Open /shop, /merchant and /claim in separate tabs on the configured web origin. Use a fresh shop session. Keep the order ID visible when changing tabs. Trim network waits in the recording, preserving the real receipts.
+Optionally run `npm run demo:seed` with the API stopped before starting the servers. It creates two background orders. Leave both alone. Privately open /merchant, enter username `merchant` and your configured merchant password, and select **Sign in**. The demo panel is hidden on testnet outside simulated mode. Hide notifications, extension settings and credentials. Open /shop, /merchant and /claim in separate tabs on the configured web origin. Use a fresh shop session. Keep the order ID visible when changing tabs. Trim network waits in the recording, preserving the real receipts.
 
 ## 0:00–0:20 · The problem
 
@@ -26,7 +30,7 @@ Optionally run `npm run demo:seed` with the API stopped before starting the serv
 
 ## 1:05–1:35 · Merchant approval
 
-**Do** Switch to /merchant, click **Refresh**, and match Kemi's order ID, total and wallet. Verify the purchase separately. Click **Confirm** on that order only and approve the browser prompt. If the receipt is pending, wait for the next minute check and refresh.
+**Do** Switch to /merchant, click **Refresh**, and match Kemi's order ID, total and wallet. Verify the purchase separately. Click **Confirm** on that order only and approve the browser prompt. If the receipt is pending, wait for the next minute check and refresh. After recording the receipt, choose **Sign out**.
 
 **Say** “I’m the merchant now. I check that the purchase happened before I approve it. Only this authenticated decision lets the verifier request the campaign reward. The order ID prevents a second allocation for the same milestone.”
 
