@@ -1,3 +1,7 @@
+**Backend production scope** — remaining advisories come from the Axionvera SDK dependency tree and are tracked here.
+
+The web wallet dependencies and development tools have separate findings below.
+
 # Dependency security notes
 
 Reviewed 16 December 2026. Run `npm audit` and `npm audit --omit=dev` in the root (Node 20, npm 10) and in `web/` (Node 26, npm 11). Counts are affected packages, including parents that inherit advisories. Multiple rows can describe one underlying issue. Advisory data changes over time.

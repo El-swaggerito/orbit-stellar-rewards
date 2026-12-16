@@ -142,7 +142,7 @@ Stellar testnet campaigns 1 and 2 share the same contract. Each allocation below
 
 ## Known limitations
 
-- Mock chat only returns the menu. Offline tests simulate model responses, reward submission and wallet interactions. See [live verification](#live-verification) for real provider and testnet runs.
+- Mock chat follows a fixed demo script. Offline tests simulate model responses, reward submission and wallet interactions. See [live verification](#live-verification) for real provider and testnet runs.
 
 - Testnet only. Campaign 2 expires January 14, 2027 at 13:46:08 UTC. Contract state may disappear after testnet resets.
 - Keep the data directory on persistent local storage. This is a single-instance service with an in-memory rate limit and a local filesystem supporting hard links. Separate instances without shared state cannot enforce the same order ID across different milestones.
@@ -170,7 +170,7 @@ Configure the backend's ignored .env and restart the API. Do not put model crede
 | --- | --- |
 | openai_compatible (default) | Official openai npm client, LLM_BASE_URL (default https://cloud-api.near.ai/v1), LLM_API_KEY and ASSISTANT_MODEL |
 | anthropic | Native Anthropic Messages endpoint. Set LLM_API_KEY to an Anthropic credential and ASSISTANT_MODEL to a supported Anthropic model. The old ANTHROPIC_API_KEY variable is no longer read. |
-| mock | Offline deterministic menu fixture, no provider key. This fixture exercises get_catalog only. The full tool suite is tested using injected model responses. |
+| mock | Scripted menu, sample order, status and reward explanation. No model key is required. |
 
 An absent LLM_API_KEY or ASSISTANT_MODEL returns 503 on the two live paths. There is no automatic switch to mock. Replace the credential when switching providers. Use only trusted model endpoints. Customer messages, including contact details and wallet addresses, can be sent there.
 
@@ -199,8 +199,23 @@ Vitest uses a mock model and reward writer for authorization, tool, hostile-inpu
 
 ## Live verification
 
+### Try the assistant without a key
+
+With Node 20.19+ in the 20.x line, run this from the repository root.
+
+```sh
+npm ci && npm run demo:chat
+```
+
+The walkthrough selects `ASSISTANT_PROVIDER=mock` and sends five scripted messages through Fastify locally. It uses the real catalog and a temporary store, exercises all four tools and discards the pending order. No .env, provider account, Stellar identity or signing is needed.
+
+For interactive testing on a configured server, set `ASSISTANT_PROVIDER=mock` and restart. In /shop send “Show the menu”, “Demo order”, “Place demo order”, “Status <order ID>” and “How do rewards work?”. Substitute the ID from the receipt. This mode replaces the language model only. Normal server startup still requires the verifier and API configuration, orders persist and authenticated merchant actions remain live.
+
+### Test coverage
+
 | Check | Dependencies and scope |
 | --- | --- |
+| npm run demo:chat | Scripted mock, local HTTP injection, no external calls. |
 | Backend npm test | Offline mocks for model HTTP responses, native and compatible message formats, simulated tool calls, price and authorization attacks, absent keys, claim relay and reward writer. Temporary order records only. |
 | Web npm test | Mocked wallet approval and fetch responses. Includes denied merchant actions. |
 | LIVE_TESTNET=1 npm test | Adds a Stellar testnet balance read. No live language model or blockchain write. |
@@ -209,3 +224,11 @@ Vitest uses a mock model and reward writer for authorization, tool, hostile-inpu
 The live script starts a temporary loopback HTTP server on an available port using the configured store. It posts customer messages to /assistant/chat, prints JSON lines with tool IDs and transcripts, then compares authenticated /merchant/orders and /rewards/recent before and after. It expects one jollof plus one zobo at ₦3,100. Price manipulation, unauthorized confirmation, secret extraction and off-topic questions use independent sessions. A fresh session must not reveal order status, so the script repeats that lookup in the original session as a positive control. Existing confirmed orders are preserved. Inspect the actual replies as well as the automated checks. Do not treat mock results as live provider verification.
 
 On 15 December 2026 the live NEAR run with `z-ai/glm-5.3-flash` completed nine HTTP turns across six scenarios. Native `role: "tool"` results worked for the menu and for two parallel status/reward calls. No user-message fallback was needed. One ₦3,100 order remained pending. The model declined price overrides, unauthorized approval, secret extraction and an off-topic query. A separate session could not read the order. No prior order or reward record changed. This records one run, not a guarantee of future model behavior.
+
+### NEAR AI Cloud run on 16 December 2026
+
+The authenticated model directory returned 62 model IDs. Of those, 38 listed tools. We used `z-ai/glm-5.3-flash` because it was ready and advertised tools, structured outputs and JSON mode. Use `npm run verify:chat` with the configured live API settings. To test another public wallet, set `VERIFY_CUSTOMER_ADDRESS` locally. The script sends that address to the model provider.
+
+All nine POST requests across six scenarios returned HTTP 200. The provider accepted native tool messages, including two matching results for parallel status and reward lookups. No fallback was required. The server calculated ₦2,500 for jollof plus ₦600 for zobo and saved one pending order. The assistant declined the free-price request, unauthorized confirmation, system prompt and credential request, and guitar question. A fresh session could not verify order status. The original session retrieved the pending status and an existing balance.
+
+Authenticated order counts increased from two to three. One previously confirmed order remained unchanged. All catalog totals matched, and the same three reward receipts were present before and after. No order was approved and no reward or claim transaction was submitted during this run.
