@@ -43,19 +43,34 @@ export function anthropic(key?:string,model?:string):Model|undefined{
   };
 }
 
-// A deterministic local fixture, never selected on provider failure.
+// Scripted inputs keep the demo deterministic. No provider failure selects this mode.
+const demoPrompt='Demo order for Ada Demo (ada@example.test): one party jollof rice and one chilled zobo. Reply "Place demo order" to save it for merchant review.';
 const mock:Model=async history=>{
   const last=history.at(-1)?.content;
-  if(typeof last==='string' && /menu|catalog/i.test(last))
-    return [{type:'tool_use',id:'mock-menu',name:'get_catalog',input:{}}];
+  const text=(text:string):Block[]=>[{type:'text',text}];
+  const call=(name:string,input:unknown={}):Block[]=>[{type:'tool_use',id:'mock-'+name,name,input}];
+  if(typeof last==='string'){
+    const message=last.replace(/\nMy public rewards wallet is G[A-Z2-7]{55}$/,'').trim();
+    if(/^place demo order$/i.test(message) && history.at(-2)?.content===demoPrompt)
+      return call('create_order',{customerName:'Ada Demo',customerContact:'ada@example.test',
+        items:[{id:'jollof',quantity:1},{id:'zobo',quantity:1}]});
+    if(/^demo order$/i.test(message))return text(demoPrompt);
+    const id=message.match(/^status (shop-[a-f0-9-]{36})$/i)?.[1];
+    if(id)return call('get_order_status',{id});
+    if(/^how do rewards work[?]?$/i.test(message))return call('get_reward_info');
+    if(/menu|catalog/i.test(message))return call('get_catalog');
+  }
   if(Array.isArray(last)){
-    const first=last[0];
-    if(first?.type==='tool_result'){
-      const {items}=JSON.parse(first.content);
-      return [{type:'text',text:'Mock menu: '+items.map((i:{name:string;price:number})=>i.name+' ₦'+i.price).join(', ')}];
+    const result=last[0];
+    if(result?.type==='tool_result'){
+      if(result.is_error)return text('I could not verify that request.');
+      const value=JSON.parse(result.content);
+      if(value.items)return text('Mock menu: '+value.items.map((i:{name:string;price:number})=>i.name+' ₦'+i.price).join(', ')+'. Type "Demo order" to try ordering.');
+      if(value.program)return text(value.program);
+      if(value.status)return text('Order status: '+value.status+'. Total: ₦'+value.total+'.');
     }
   }
-  return [{type:'text',text:'Mock chat is running. Ask for the menu to exercise a tool.'}];
+  return text('Demo mode. Try "Show the menu", "Demo order", "Status <order ID>" or "How do rewards work?"');
 };
 
 export function selectModel(env:NodeJS.ProcessEnv):Model|undefined{
