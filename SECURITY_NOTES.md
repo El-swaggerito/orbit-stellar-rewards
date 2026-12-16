@@ -4,7 +4,7 @@ The web wallet dependencies and development tools have separate findings below.
 
 # Dependency security notes
 
-Reviewed 16 December 2026. Run `npm audit` and `npm audit --omit=dev` in the root (Node 20, npm 10) and in `web/` (Node 26, npm 11). Counts are affected packages, including parents that inherit advisories. Multiple rows can describe one underlying issue. Advisory data changes over time.
+Reviewed 16 December 2026. The original audits used Node 20 with npm 10 at the root and Node 26 with npm 11 in `web/`. Use Node 22.12+ for both projects now. Run `npm audit` and `npm audit --omit=dev` in each directory. Counts are affected packages, including parents that inherit advisories. Multiple rows can describe one underlying issue. Advisory data changes over time.
 
 | Production scope | Critical | High | Moderate | Low | Total |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -70,7 +70,7 @@ Patch targets below come from the audit ranges and registry metadata. A parent m
 
 The Node 20 compatibility override selects Stellar SDK 15.1.0 for the application and vendored Axionvera core. That SDK requires axios 1.15.0 exactly and toml 3.x. No compatible automatic fix exists. The application uses the operator's HTTPS RPC URL and does not accept arbitrary RPC URLs or TOML documents through its order API. These constraints reduce exposure to [axios proxy handling](https://github.com/advisories/GHSA-44g4-m2mj-wpvx) and [TOML parsing](https://github.com/advisories/GHSA-h895-cgqg-jf52). The HTTP client is used at runtime, so residual risk remains.
 
-Plan a separate upgrade to Node 22.12+ and a patched Stellar SDK 17 release compatible with the vendored manifest. Remove the 15.1.0 override, verify the resolved axios and smol-toml versions, then test simulation, signing, submission, duplicate handling and wallet claims on testnet before rollout. Avoid replacing the SDK's exact dependencies in isolation.
+With Node 22.12+ now supported, plan a separate upgrade to a patched Stellar SDK 17 release compatible with the vendored manifest. Remove the 15.1.0 override, verify the resolved axios and smol-toml versions, then test simulation, signing, submission, duplicate handling and wallet claims on testnet before rollout. Avoid replacing the SDK's exact dependencies in isolation.
 
 ### Web wallet chain · high, moderate and low
 
