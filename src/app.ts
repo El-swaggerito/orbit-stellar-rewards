@@ -11,7 +11,7 @@ import type { RewardsService } from './rewards/index.js';
 import { ServiceError } from './rewards/store.js';
 
 const digest = (s: string) => createHash('sha256').update(s).digest();
-export async function buildApp(service: Pick<RewardsService,'confirmOrder'|'getCustomerRewards'|'summary'|'recent'> & Partial<Pick<RewardsService,'orderStatus'>>, apiKey: string, origin = 'http://127.0.0.1:3000', claims?:Claims, shop?:ShopStore, model?:Model) {
+export async function buildApp(service: Pick<RewardsService,'confirmOrder'|'getCustomerRewards'|'summary'|'recent'> & Partial<Pick<RewardsService,'orderStatus'>>, apiKey: string, origin = 'http://127.0.0.1:3000', claims?:Pick<Claims,'prepare'|'submit'>, shop?:ShopStore, model?:Model) {
   const app = Fastify({bodyLimit: 65536});
   await app.register(cors, {origin:[origin], methods:['GET','POST'], allowedHeaders:['Content-Type','x-api-key']});
   await app.register(rateLimit, {max: 60, timeWindow: '1 minute'});
