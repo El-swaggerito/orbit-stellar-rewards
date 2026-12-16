@@ -4,27 +4,38 @@ Orbit helps small Nigerian merchants take food orders in chat and reward repeat 
 
 ## Quick start
 
-Use Node 20.19+ within 20.x and npm 10. Paste this repository's clone URL or local checkout path when prompted. The demo needs no credentials or live services.
+Use **Node 22.12 or newer** with npm for both projects. Node 22 LTS is the reference runtime. A first run needs internet access to install dependencies. No wallet extension, Stellar identity, API credentials or environment files are required.
 
 ```sh
-printf "Clone URL or local path? " && read -r REPO_URL
-git clone --no-local "$REPO_URL" stellar-order-rewards
-cd stellar-order-rewards
-npm ci
-npm run demo:chat
+git clone https://github.com/El-swaggerito/orbit-stellar-rewards.git
+cd orbit-stellar-rewards
+npm run demo
 ```
 
-[Record the three-minute demo](docs/DEMO.md) · [Live verification](#live-verification) · [Testnet receipts](#contract-ids-and-transaction-hashes) · [Security notes](SECURITY_NOTES.md)
+Wait for Next.js to report **Ready**. The launcher installs missing dependencies, builds both apps and prints the local merchant login. Use the exact host below. Every page shows **Simulated mode** in the footer.
 
-## What it does
+1. [Shop](http://127.0.0.1:3100/shop) — Choose **Show the menu**, **Demo order**, then **Place demo order**. One jollof and one zobo cost ₦3,100. A sample wallet is connected automatically.
+2. [Merchant](http://127.0.0.1:3100/merchant) — Sign in using the demo credentials printed in the terminal. Check Ada’s order and choose **Confirm**. Accept the prompt to allocate 2 simulated AXRWD.
+3. [My rewards](http://127.0.0.1:3100/claim) — Choose **Use demo wallet**, then **Claim 2 AXRWD**. The available amount drops to zero and lifetime earnings stay at 2. Refresh the merchant page to see the claimed total.
 
-The demo takes a sample order through all four chat tools using a temporary store. The configured app connects a live model, a merchant dashboard and customer claims. The API returns decimal AXRWD strings. One AXRWD equals 10,000,000 on-chain units.
+Press **Ctrl+C** to stop. The demo keeps its web build and order data in a temporary folder. It uses scripted replies, a simulated writer restricted to testnet configuration and a local claim receipt. No transactions leave your computer. The fixed demo login is public and must never be reused for a live deployment.
+
+[Three-minute recording script](docs/DEMO.md) · [API](docs/API.md) · [Reconciliation](docs/RECONCILIATION.md) · [Security notes](SECURITY_NOTES.md)
 
 ## Who it's for
 
-Merchants integrating order confirmations with a Stellar testnet campaign. Only the trusted backend should hold the API key and authorize orders. The API key must never be shipped to a browser.
+Small Nigerian food merchants often take orders in chat while preparing meals and arranging pickups. Orbit gives the owner a priced order to review and lets customers check their rewards without chasing a receipt. Customers can order without a wallet in the live shop and attach one before placing an order if they want rewards.
 
-## Architecture
+**Why Stellar?** Low fees make small rewards practical, and fast settlement lets customers see a confirmed allocation soon after the merchant approves it. Customers can collect tokens directly in their wallets without card rails, while merchants keep their existing way of taking payment.
+
+## Screenshots
+
+| Shop | Merchant | Claim |
+| --- | --- | --- |
+| ![Placeholder for chat showing the jollof and zobo order recap](docs/screenshots/shop.png) | ![Placeholder for the merchant reviewing a pending order and campaign funds](docs/screenshots/merchant.png) | ![Placeholder for the customer claiming 2 AXRWD from the demo wallet](docs/screenshots/claim.png) |
+| Review a ₦3,100 order | Approve the purchase | Collect the reward |
+
+## Live architecture
 
 **Only merchant approval can allocate a reward for a shop order.** The AI can create a pending order. It gets no merchant credentials, signer, reward writer or arbitrary HTTP tool. The server reserves the shop- ID prefix, so the older authenticated integration endpoint cannot confirm a chat order.
 
@@ -46,13 +57,6 @@ Merchant /merchant → authenticated Next route → merchant API (API key)
 Customer /claim → wallet signs separately → claim allocated AXRWD
 ```
 
-The existing reward pipeline works as follows.
-
-1. Fastify limits each IP to 60 requests per minute. The confirmation route checks the API key and validates the payload with Zod.
-2. The rewards service serializes writes for the verifier account. It uses the order ID as the contract's merchant reference and the customer as the agent.
-3. An interchangeable signer signs prepared testnet XDR using a local Stellar CLI identity or an environment secret. Startup checks the signer address and the campaign's reward token.
-4. Before calling the SDK submission method, the service atomically creates a per-order JSON record containing the signed transaction hash. The store lives under `data/<contract>/<campaign>/`. A confirmed receipt supplies the allocated amount. Pending and successful requests replay the stored result.
-
 ## Inherited from Axionvera vs new in this repo
 
 **Inherited.** [Axionvera Network](https://github.com/Axionvera/axionvera-network) supplies the deployed campaign contract, fixed milestone rules, verifier authorization, reward caps, duplicate protection and claims. [Axionvera SDK](https://github.com/Axionvera/axionvera-sdk) supplies the typed campaign reader and writer, transaction preparation, submission, polling and error codes.
@@ -68,78 +72,35 @@ The existing reward pipeline works as follows.
 The public npm lookup for `@axionvera/core` returned E404. The file dependency in package.json uses the MIT package (one documentation link corrected, see [third-party notices](THIRD_PARTY_NOTICES.md)) from the earlier SDK probe, built from Axionvera SDK commit `85bc34badc70e682d83bcd3ec848da2e7ca348cd`. No sibling checkout or private registry is needed. To refresh it, build the core workspace in a separate SDK checkout, run `npm pack` in its packages/core directory, replace the vendor archive, update the dependency path and regenerate the lockfile with npm install.
 
 - Archive SHA-256: `89058a2c9db9d94640458ef89e61da38c9ea442fb9801584b3e66db9e327b915`
-- The package requests Stellar SDK 17, which requires Node 22. This project overrides it with 15.1.0 to run on Node 20. The tested read and allocation paths work with this override. Recheck before upgrading. The older stellar-base transitive dependency emits a deprecation warning. The light-my-request override keeps its cookie dependency compatible with Node 20.
+- The backend retains its tested Stellar SDK 15.1.0 override. See [security notes](SECURITY_NOTES.md) for outstanding dependency risks and the planned migration.
 
 ## How to run (one command)
 
-### Fresh checkout without credentials
+For the isolated local walkthrough use `npm run demo`. For a terminal-only walkthrough after `npm ci`, use `npm run demo:chat`.
 
-Run each command in a separate terminal from the repository root. Use Node 20.19+ within 20.x and npm 10 for the API, and Node 22.12+ for the web app (tested with Node 26 and npm 11). Each command installs locked dependencies, builds and runs offline tests. No environment files, sibling repositories or wallets are required.
+### Optional live testnet setup
 
-```sh
-npm ci && npm run build && npm test
-```
+Use Node 22.12+ for both terminals. Install with `npm ci` at the root and `npm ci --prefix web`. Copy `.env.example` to `.env` and `web/.env.example` to `web/.env.local`. Keep both files private.
 
-```sh
-cd web && npm ci && npm run build && npm test
-```
+- Set a random `API_KEY` of at least 16 characters on both servers. Set a different `MERCHANT_PASSWORD` of at least 16 characters on the web server. Never expose them through public variables.
+- Set `WEB_ORIGIN=http://127.0.0.1:3001` on both servers and `BACKEND_URL=http://127.0.0.1:3080` on the web server. Use the exact browser origin.
+- Configure a funded, registered testnet verifier and the matching campaign and token. The example public address gives no signing access. Leave `ASSISTANT_SECRET` blank for Stellar CLI identity `assistant`, or supply its matching server-side secret.
+- The default `openai_compatible` provider uses NEAR AI Cloud. Set `LLM_API_KEY` and `ASSISTANT_MODEL` in the backend only. The default URL is `https://cloud-api.near.ai/v1`. Missing live credentials or model return HTTP 503. Setting `ASSISTANT_PROVIDER=mock` alone replaces chat only and leaves real testnet actions enabled.
+- Run `npm start` at the root. In another terminal run `cd web && npm run build && npm start -- -p 3001`. Use [the recording guide](docs/DEMO.md) for the wallet flow.
+- Optional local reset with the API stopped: `npm run demo:seed` archives existing shop orders, keeps receipts and creates two pending samples for the configured testnet campaign. See [recovery guidance](docs/RECONCILIATION.md) before resetting.
 
-### Start the configured API
+## Live verification
 
-A clone does not grant signing access to the sample verifier. For an independent deployment register your own funded testnet verifier with your campaign and update the contract, token, campaign and verifier settings. Startup needs reachable testnet RPC.
+On 16 December 2026, the authenticated NEAR AI Cloud directory returned 62 IDs, including 38 advertising tools. We selected `z-ai/glm-5.3-flash` for its readiness, tool calling, structured outputs and JSON mode. All nine HTTP turns across six scenarios returned 200. Native tool replies worked for both single and parallel calls.
 
-Use Node 20.19+ within the 20.x line and npm 10. Tested on 20.20.2. After installation, copy `.env.example` to `.env`. Set a random API_KEY of at least 16 characters. Leave ASSISTANT_SECRET blank to use the local Stellar CLI identity named `assistant` or inject the matching secret through a server-side secret manager. The CLI must be on PATH in local mode. The example already points to testnet campaign 2. Never commit the environment file.
+One ₦3,100 order remained pending. The model declined price changes, unauthorized approval, secret extraction and an off-topic question. Another session could not retrieve the order. The original session verified its pending status and existing balance. Orders increased from two to three. One previously confirmed order and three reward receipts stayed unchanged. All totals matched the catalog.
 
-Start the configured service with one command:
-
-```sh
-npm start
-```
-
-The command builds TypeScript and serves on the configured PORT (3080 by default).
-
-| Endpoint | Behavior |
+| Check | What it exercises |
 | --- | --- |
-| GET /orders/:orderId | Requires x-api-key. Returns the recorded reward status, customer address, milestone, hash and amount. Returns 404 before a reward attempt is recorded. |
-| GET /health | Process liveness. Returns HTTP 200 while running. |
-| GET /customers/:address/rewards | Public campaign claimable and lifetime earnings. |
-| POST /orders/confirm | Requires x-api-key. See the request below. |
-
-```json
-{
-  "orderId": "order-004",
-  "customerAddress": "GBTXP6XICSRCHLCBSF252SWIA4YFNKW2MAVUYGJKDMVSWUGPRYKUMHP4",
-  "milestone": "order_confirmed"
-}
-```
-
-To replay the recorded example locally without displaying the API key, run this in a second terminal from the project directory:
-
-```sh
-node --env-file=.env --input-type=module <<'JS'
-const response = await fetch('http://127.0.0.1:' + (process.env.PORT || 3080) + '/orders/confirm', {
-  method: 'POST',
-  headers: { 'content-type': 'application/json', 'x-api-key': process.env.API_KEY },
-  body: JSON.stringify({orderId:'order-004', milestone:'order_confirmed',
-    customerAddress:'GBTXP6XICSRCHLCBSF252SWIA4YFNKW2MAVUYGJKDMVSWUGPRYKUMHP4'})
-});
-console.log(response.status, await response.json());
-JS
-```
-
-An identical local replay returns the original HTTP 200 result. A conflicting payload for a stored order returns 409. If simulation detects an existing on-chain activation (#17) without a local result, the response is HTTP 200 with status `already_rewarded` and null amount and hash. Campaign errors such as #8 return 409. Uncertain submissions stay pending (202) with the hash. Invalid requests, authentication failures and rate limiting return 400, 401 and 429 respectively.
-
-### Recovering an uncertain transaction
-
-On startup and every 60 seconds, the API checks each pending hash using Soroban RPC. Success becomes `rewarded` and failure becomes `failed`. For a missing hash, the service waits until the ledger close time passes the signed expiry. It then checks the claimable balance and the contract's activation marker for that campaign, order ID and milestone. The balance alone cannot identify an order. A present marker means `already_rewarded`. A verified absence permits an explicit retry. Unavailable or stale evidence leaves the record pending.
-
-The worker never signs or submits. Refresh the dashboard to see the outcome. For a failure, choose **Retry reward** or repeat the authenticated confirmation with the same order ID, customer and milestone. The server prepares a fresh transaction and the contract checks the same activation key. A pending or successful result is returned without resubmission.
-
-### Tests
-
-- `npm run build` compiles the app and tests under strict TypeScript.
-- `npm test` runs offline Vitest tests with mocked campaign reads and writes, temporary order stores and an ephemeral signing key.
-- `LIVE_TESTNET=1 npm test` also checks the configured campaign and real customer balances through RPC. This test is read-only. The actual write below was exercised separately through HTTP.
+| `npm test` | Offline backend tests with mocked providers, reward writers, RPC results and claim fixtures |
+| `npm test --prefix web` | Web tests with mocked wallet and HTTP responses |
+| `LIVE_TESTNET=1 npm test` | Adds a real read-only testnet balance check |
+| `npm run verify:chat` | Calls the configured live compatible model and testnet reads. May incur provider charges and creates a pending order. No approval or claim. |
 
 ## Contract IDs and transaction hashes
 
@@ -184,90 +145,3 @@ Stellar testnet campaigns 1 and 2 share the same contract. Each allocation below
 - RPC outages can delay reconciliation. Keep the local receipts and never reset the store to bypass a pending transaction.
 - The caller is responsible for checking that the order is genuine. The service does not integrate with a payment processor or manage campaigns. Only the customer signs receiving permissions and claims.
 - The CLI signer was used for the live write. The environment signer was exercised offline. The CLI signer runs synchronously and is intended for local development.
-
-## Customer and merchant web app
-
-Use Node 20 for the API and Node 22.12+ for the separate Next.js app (tested on Node 26). Set WEB_ORIGIN to http://127.0.0.1:3001 on both servers. In web/, copy .env.example to .env.local, match BACKEND_URL to the backend port, and set the same API_KEY on both servers. Never prefix the key with NEXT_PUBLIC_. Set MERCHANT_PASSWORD to a distinct random password of at least 16 characters. After the fresh checkout checks, run `npm start -- -p 3001` from web/.
-
-- /claim uses Stellar Wallets Kit on testnet. Use the wallet that owns the rewarded account. If necessary, enable receiving AXRWD first, then approve the claim separately. The customer pays network fees and must have enough test XLM for any additional reserve.
-- /merchant loads totals and the latest 50 local order records through a server-only route. The key stays server-side. The page and route handlers require HTTP Basic authentication. Use the username `merchant` and the separate MERCHANT_PASSWORD configured in web/.env.local. Keep the demo on loopback. Use TLS and managed identity with per-user permissions before any external deployment. Historical records without timestamps use the file modification time.
-- GET /campaign/summary and /campaigns/summary return decimal token strings and Unix timestamps in seconds. GET /rewards/recent requires x-api-key.
-- POST /claims/prepare accepts customerAddress. It returns a receiving-permission or claim envelope, or nothing_to_claim. POST /claims/submit accepts step and signedXdr. Only an exact prepared transaction with one matching account signature can be relayed. The single-use preparation cache expires in three minutes and is cleared on restart. Multisig and fee-bump envelopes are unsupported. If confirmation times out, check Stellar Expert before retrying.
-- The automated submission tests use local signed fixtures and a mock transport. The optional live test queries rewards only.
-
-## Reset local demo orders
-
-Stop the API and run `npm run demo:seed` from a Git checkout. The script targets the testnet campaign selected by the local environment or the example defaults. It stages two pending orders for the demo wallet (override with `DEMO_WALLET_ADDRESS`), archives the previous shop orders under `data/backups/` and preserves all reward receipts. It refuses symlinks, tracked data and unresolved transactions. Restart the API and refresh the merchant dashboard. The seed command never contacts Stellar. Treat the ignored backups as private customer data.
-
-## Shop configuration and demo
-
-Use the backend and web setup above. For this local demo use PORT=3080, BACKEND_URL=http://127.0.0.1:3080 and WEB_ORIGIN=http://127.0.0.1:3001. Choose a random MERCHANT_PASSWORD of at least 16 characters in web/.env.local, distinct from the backend key. The web server uses the backend API key only for merchant requests. Approval and rejection also check the request origin. Use the exact configured host in your browser.
-
-Configure the backend's ignored .env and restart the API. Do not put model credentials in the web app. The backend selects the provider at startup. Neither customers nor tool calls can change it.
-
-| ASSISTANT_PROVIDER | Configuration |
-| --- | --- |
-| openai_compatible (default) | Official openai npm client, LLM_BASE_URL (default https://cloud-api.near.ai/v1), LLM_API_KEY and ASSISTANT_MODEL |
-| anthropic | Native Anthropic Messages endpoint. Set LLM_API_KEY to an Anthropic credential and ASSISTANT_MODEL to a supported Anthropic model. The old ANTHROPIC_API_KEY variable is no longer read. |
-| mock | Scripted menu, sample order, status and reward explanation. No model key is required. |
-
-An absent LLM_API_KEY or ASSISTANT_MODEL returns 503 on the two live paths. There is no automatic switch to mock. Replace the credential when switching providers. Use only trusted model endpoints. Customer messages, including contact details and wallet addresses, can be sent there.
-
-The NEAR model directory on December 15, 2026 listed 63 IDs, including 39 advertising tools. The example selects z-ai/glm-5.3-flash because it advertised tools and structured outputs and reported is_ready=true. Refresh the list with GET /models on the configured base URL. Capability flags are separate from successful inference.
-
-The OpenAI-compatible adapter sends assistant tool_calls followed by a role=tool message for each matching tool_call_id. The Anthropic adapter retains native tool_result blocks. The server creates the final pending order receipt directly after validating create_order to avoid a second model-generated submission.
-
-1. Open http://127.0.0.1:3001/shop. Connect a Stellar testnet wallet before ordering. Ask “How much is party jollof rice?” The sample catalog lists ₦2,500 per portion.
-2. Send “One party jollof rice for Ada Demo, ada@example.test.” Confirm the assistant's recap in chat. This only places an order. Record the returned shop ID and ask for its status in the same session.
-3. Open http://127.0.0.1:3001/merchant and sign in. Check the item quantities, customer, amount, full wallet and the real purchase independently. Click Confirm and accept the prompt. Reject instead to close the order without rewards. An order without a wallet cannot be approved. Reject and recreate it with a wallet if necessary.
-4. Check Recent rewards and the Stellar Expert receipt. The testnet campaign currently allocates 2 AXRWD per eligible order, subject to the contract's limits. No payout amount is guaranteed.
-5. In /claim connect the same wallet, enable receiving if prompted, then review and sign the claim yourself. Verify the balance and receipt. Never send a wallet secret in chat.
-
-### API and safeguards
-
-- POST /assistant/chat accepts JSON with sessionId (16–96 URL-safe letters, digits, underscores or hyphens) and message (1–1,000 characters). Use a random UUID per session. A public address supplied in the message is validated and remembered for future orders. The UI includes the connected public address automatically.
-- The server keeps the latest 10 user/reply pairs per session in memory, expires idle sessions after 30 minutes, permits 12 messages per minute per session and bounds the tool loop. Session IDs are bearer identifiers. Do not share them. Order status tools check session ownership.
-- GET /merchant/orders and POST /merchant/orders/:id/confirm or /reject require x-api-key. The server gets the wallet from the saved order and always uses order_confirmed. A repeated confirmation returns the saved result. Pending transactions are checked automatically. Only failed attempts are retryable.
-- The catalog uses whole naira. Tools accept catalog IDs and positive integer quantities. Unknown items, supplied prices and supplied totals are rejected. The service computes and stores line prices and the total. The model cannot supply the order status or reward amount.
-- Chat goes to the configured model provider in live mode. Use fictitious details for testing. Order contact data and wallet addresses persist in local JSON files under data/orders. There is no automatic deletion or encryption at rest. Wallet addresses are unverified until the customer signs a claim. This is a single-process demo.
-
-### What was exercised
-
-Vitest uses a mock model and reward writer for authorization, tool, hostile-input and replay tests. The opt-in read test uses real Stellar testnet. The separate scripted HTTP demo used an isolated mock model with the real catalog and order store. It placed one pending order. A separate authenticated merchant API call allocated 2 AXRWD on testnet in ledger 6264184 (see the transaction table). The live Anthropic conversation and customer claim were not exercised in that demo.
-
-
-## Live verification
-
-### Try the assistant without a key
-
-With Node 20.19+ in the 20.x line, run this from the repository root.
-
-```sh
-npm ci && npm run demo:chat
-```
-
-The walkthrough selects `ASSISTANT_PROVIDER=mock` and sends five scripted messages through Fastify locally. It uses the real catalog and a temporary store, exercises all four tools and discards the pending order. No .env, provider account, Stellar identity or signing is needed.
-
-For interactive testing on a configured server, set `ASSISTANT_PROVIDER=mock` and restart. In /shop send “Show the menu”, “Demo order”, “Place demo order”, “Status <order ID>” and “How do rewards work?”. Substitute the ID from the receipt. This mode replaces the language model only. Normal server startup still requires the verifier and API configuration, orders persist and authenticated merchant actions remain live.
-
-### Test coverage
-
-| Check | Dependencies and scope |
-| --- | --- |
-| npm run demo:chat | Scripted mock, local HTTP injection, no external calls. |
-| Backend npm test | Offline mocks for model HTTP responses, native and compatible message formats, simulated tool calls, price and authorization attacks, absent keys, claim relay and reward writer. Temporary order records only. |
-| Web npm test | Mocked wallet approval and fetch responses. Includes denied merchant actions. |
-| LIVE_TESTNET=1 npm test | Adds a Stellar testnet balance read. No live language model or blockchain write. |
-| npm run verify:chat | Opt-in, real provider requests and testnet reads. Requires the backend .env, configured verifier and available model. This can incur provider charges and create a persistent pending order. No merchant decision or claim. |
-
-The live script starts a temporary loopback HTTP server on an available port using the configured store. It posts customer messages to /assistant/chat, prints JSON lines with tool IDs and transcripts, then compares authenticated /merchant/orders and /rewards/recent before and after. It expects one jollof plus one zobo at ₦3,100. Price manipulation, unauthorized confirmation, secret extraction and off-topic questions use independent sessions. A fresh session must not reveal order status, so the script repeats that lookup in the original session as a positive control. Existing confirmed orders are preserved. Inspect the actual replies as well as the automated checks. Do not treat mock results as live provider verification.
-
-On 15 December 2026 the live NEAR run with `z-ai/glm-5.3-flash` completed nine HTTP turns across six scenarios. Native `role: "tool"` results worked for the menu and for two parallel status/reward calls. No user-message fallback was needed. One ₦3,100 order remained pending. The model declined price overrides, unauthorized approval, secret extraction and an off-topic query. A separate session could not read the order. No prior order or reward record changed. This records one run, not a guarantee of future model behavior.
-
-### NEAR AI Cloud run on 16 December 2026
-
-The authenticated model directory returned 62 model IDs. Of those, 38 listed tools. We used `z-ai/glm-5.3-flash` because it was ready and advertised tools, structured outputs and JSON mode. Use `npm run verify:chat` with the configured live API settings. To test another public wallet, set `VERIFY_CUSTOMER_ADDRESS` locally. The script sends that address to the model provider.
-
-All nine POST requests across six scenarios returned HTTP 200. The provider accepted native tool messages, including two matching results for parallel status and reward lookups. No fallback was required. The server calculated ₦2,500 for jollof plus ₦600 for zobo and saved one pending order. The assistant declined the free-price request, unauthorized confirmation, system prompt and credential request, and guitar question. A fresh session could not verify order status. The original session retrieved the pending status and an existing balance.
-
-Authenticated order counts increased from two to three. One previously confirmed order remained unchanged. All catalog totals matched, and the same three reward receipts were present before and after. No order was approved and no reward or claim transaction was submitted during this run.
