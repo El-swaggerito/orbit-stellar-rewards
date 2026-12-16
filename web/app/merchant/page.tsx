@@ -1,4 +1,5 @@
 'use client';
+import {demoWallet} from '../../lib/demo';
 import {useCallback,useEffect,useState} from 'react';
 import {ArrowUpRight,ArrowDownLeft,CalendarDays,ChartPie,CheckCheck,RefreshCw,Wallet} from 'lucide-react';
 import {date,explorer,short} from '../../lib/format';
@@ -74,7 +75,7 @@ export default function Merchant(){
           <td data-label="Customer"><code title={r.customer}>{short(r.customer)}</code></td>
           <td data-label="Status"><span className="badge capitalize" data-status={r.status}>{r.status.replaceAll('_',' ')}</span></td>
           <td data-label="Time (UTC)">{date(r.timestamp,true)}</td>
-          <td data-label="Transaction">{r.txHash?<a className="external" href={explorer(r.txHash)} target="_blank" rel="noreferrer">{short(r.txHash)}<ArrowUpRight size={15}/></a>:'—'}</td>
+          <td data-label="Transaction">{r.txHash?<a className="external" href={explorer(r.txHash)} target="_blank" rel="noreferrer">{short(r.txHash)}<ArrowUpRight size={15}/></a>:demoWallet?'Simulated':'—'}</td>
         </tr>)}</tbody></table>}
       </section>
     </>}

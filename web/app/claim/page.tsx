@@ -1,4 +1,5 @@
 'use client';
+import {demoWallet} from '../../lib/demo';
 import {useState} from 'react';
 import {ArrowUpRight,CheckCircle2,Gift,LogOut,RefreshCw,ShieldCheck,Wallet} from 'lucide-react';
 import {approve,balances,prepare,type Balance,type Receipt} from '../../lib/claims';
@@ -25,6 +26,7 @@ export default function Claim(){
   async function connect(){
     setError('');setBusy('Connecting…');
     try {
+      if(demoWallet){setAddress(demoWallet);await refresh(demoWallet);return}
       const wallet=await import('../../lib/wallet');
       const {address}=await wallet.connect();
       setAddress(address);await refresh(address);
@@ -33,14 +35,18 @@ export default function Claim(){
   }
   async function disconnect(){
     setAddress('');setBalance(undefined);setNotice('');setReceipt(undefined);setError('');setEnable(false);
-    await (await import('../../lib/wallet')).disconnect().catch(()=>{});
+    if(!demoWallet)await (await import('../../lib/wallet')).disconnect().catch(()=>{});
   }
   async function claim(){
     if(!balance)return;
     setBusy('Preparing…');setError('');setReceipt(undefined);setNotice('');
     try{
-      const wallet=await import('../../lib/wallet');
       const result=await approve(address,enable?'trustline':'claim',balance.claimable,async(xdr,a)=>{
+        if(demoWallet){
+          if(!xdr.startsWith('demo-'))throw Error('Unexpected demo receipt');
+          return 'accepted-'+xdr;
+        }
+        const wallet=await import('../../lib/wallet');
         setBusy('Approve in your wallet…');
         const signed=await wallet.sign(xdr,a);
         setBusy('Waiting for confirmation…');return signed;
@@ -59,7 +65,7 @@ export default function Claim(){
     <div className="claimIntro">
       <p className="eyebrow">Customer rewards</p>
       <h1>Collect your rewards</h1>
-      <p>Connect your Stellar wallet to see what you’ve earned from confirmed orders.</p>
+      <p>{demoWallet?'Use the sample wallet to collect rewards after merchant approval.':'Connect your Stellar wallet to see what you’ve earned from confirmed orders.'}</p>
     </div>
     <div className="panel rewardCard">
       <div className="rewardTop">
@@ -76,12 +82,12 @@ export default function Claim(){
           <p>Your wallet needs permission to receive AXRWD. Approve this once in your wallet. Stellar reserves a small amount of XLM while this is enabled. You’ll approve the claim separately.</p></div>}
         {error && <p role="alert" className="alert">{error}</p>}
         {notice && <p role="status" className="flex gap-2 mb-3"><CheckCircle2 className="shrink-0" size={20}/>{notice}</p>}
-        {receipt && <a className="external mb-4" href={explorer(receipt.txHash)} target="_blank" rel="noreferrer">View on Stellar Expert <ArrowUpRight size={15}/></a>}
+        {receipt && !demoWallet && <a className="external mb-4" href={explorer(receipt.txHash)} target="_blank" rel="noreferrer">View on Stellar Expert <ArrowUpRight size={15}/></a>}
         <button className="primary" disabled={!!busy || (!!address && !!balance && empty && !enable)}
           onClick={!address?connect:!balance?()=>refresh(address):claim}>
-          {!busy && <Wallet size={20}/>}{busy || (!address?'Connect wallet':!balance?'Retry':enable?'Enable receiving reward tokens':empty?'Nothing to claim':'Claim '+balance.claimable+' AXRWD')}
+          {!busy && <Wallet size={20}/>}{busy || (!address?(demoWallet?'Use demo wallet':'Connect wallet'):!balance?'Retry':enable?'Enable receiving reward tokens':empty?'Nothing to claim':'Claim '+balance.claimable+' AXRWD')}
         </button>
-        <p className="flex items-center justify-center gap-2 text-center muted mt-4"><ShieldCheck size={17}/>You approve every step in your wallet.</p>
+        <p className="flex items-center justify-center gap-2 text-center muted mt-4"><ShieldCheck size={17}/>{demoWallet?'This claim only changes the local demo balance.':'You approve every step in your wallet.'}</p>
       </div>
     </div>
   </section>
