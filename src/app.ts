@@ -11,7 +11,7 @@ import type { RewardsService } from './rewards/index.js';
 import { ServiceError } from './rewards/store.js';
 
 const digest = (s: string) => createHash('sha256').update(s).digest();
-export async function buildApp(service: Pick<RewardsService,'confirmOrder'|'getCustomerRewards'|'summary'|'recent'>, apiKey: string, origin = 'http://127.0.0.1:3000', claims?:Claims, shop?:ShopStore, model?:Model) {
+export async function buildApp(service: Pick<RewardsService,'confirmOrder'|'getCustomerRewards'|'summary'|'recent'> & Partial<Pick<RewardsService,'orderStatus'>>, apiKey: string, origin = 'http://127.0.0.1:3000', claims?:Claims, shop?:ShopStore, model?:Model) {
   const app = Fastify({bodyLimit: 65536});
   await app.register(cors, {origin:[origin], methods:['GET','POST'], allowedHeaders:['Content-Type','x-api-key']});
   await app.register(rateLimit, {max: 60, timeWindow: '1 minute'});
@@ -36,6 +36,13 @@ export async function buildApp(service: Pick<RewardsService,'confirmOrder'|'getC
   for (const url of ['/campaign/summary','/campaigns/summary'])
     app.get(url, () => service.summary());
   app.get('/rewards/recent', {onRequest:authorize}, async () => service.recent());
+  app.get<{Params:{orderId:string}}>('/orders/:orderId',{onRequest:authorize},async(req,reply)=>{
+    const id=order.shape.orderId.safeParse(req.params.orderId);
+    if(!id.success)return reply.code(400).send({error:'Invalid order ID'});
+    const result=service.orderStatus?.(id.data);
+    if(!result)return reply.code(404).send({error:'Reward record not found'});
+    return reply.header('Cache-Control','no-store').send(result);
+  });
   if(shop){
     const chat=new Chat(model,{create:shop.create.bind(shop),status:shop.status.bind(shop)},
       async wallet=>({claimable:(await service.getCustomerRewards(wallet)).claimable}));

@@ -11,32 +11,45 @@ export type Result = {
 export class ServiceError extends Error {
   constructor(message: string, readonly httpStatus = 409) { super(message); }
 }
-type Record = { timestamp?: string; order: Order; result: Result };
+type Record = { expiresAt?: number; timestamp?: string; order: Order; result: Result };
 
 export class OrderStore {
   constructor(private readonly dir: string) { mkdirSync(dir, {recursive: true, mode: 0o700}); }
-  recent() {
+  private rows() {
     return readdirSync(this.dir).filter(name => name.endsWith('.json')).map(name => {
-      const file = join(this.dir, name);
-      const {order, result, timestamp}: Record = JSON.parse(readFileSync(file, 'utf8'));
-      return {orderId:order.orderId, customer:order.customerAddress, status:result.status,
-        txHash:result.txHash, timestamp:timestamp ?? statSync(file).mtime.toISOString()};
-    }).sort((a,b) => b.timestamp.localeCompare(a.timestamp)).slice(0,50);
+      const file = join(this.dir,name);
+      const row:Record = JSON.parse(readFileSync(file,'utf8'));
+      const timestamp=row.timestamp ?? statSync(file).mtime.toISOString();
+      // Records created before maxTime was stored used a 180-second SDK timeout.
+      return {...row,timestamp,expiresAt:row.expiresAt ?? Math.ceil(Date.parse(timestamp)/1000)+180};
+    });
   }
-  private path(order: Order) {
-    return join(this.dir, createHash('sha256').update(order.orderId).digest('hex') + '.json');
+  pending(){ return this.rows().filter(row=>row.result.status==='pending'); }
+  recent() {
+    return this.rows().map(({order,result,timestamp})=>({
+      orderId:order.orderId,customer:order.customerAddress,status:result.status,txHash:result.txHash,timestamp
+    })).sort((a,b) => b.timestamp.localeCompare(a.timestamp)).slice(0,50);
+  }
+  private path({orderId}: Pick<Order,'orderId'>) {
+    return join(this.dir, createHash('sha256').update(orderId).digest('hex') + '.json');
+  }
+  lookup(orderId:string):Record|undefined{
+    const file=this.path({orderId});
+    if(existsSync(file))return JSON.parse(readFileSync(file,'utf8'));
   }
   get(order: Order): Result | undefined {
-    const file = this.path(order);
-    if (!existsSync(file)) return;
-    const row: Record = JSON.parse(readFileSync(file, 'utf8'));
+    const row=this.lookup(order.orderId);
+    if(!row)return;
     if (row.order.customerAddress !== order.customerAddress || row.order.milestone !== order.milestone)
       throw new ServiceError('Order ID already belongs to another customer or milestone');
     return row.result;
   }
   // A hard link publishes the complete record only if the destination does not exist.
-  reserve(order: Order, result: Result): boolean {
-    const tmp = this.write(order, result);
+  reserve(order: Order, result: Result, expiresAt?:number): boolean {
+    // Only the single serialized writer can replace a terminal failure.
+    const retry=this.get(order)?.status==='failed';
+    const tmp = this.write(order, result, expiresAt);
+    if(retry){renameSync(tmp,this.path(order));return true;}
     try { linkSync(tmp, this.path(order)); return true; }
     catch (e) {
       if ((e as NodeJS.ErrnoException).code === 'EEXIST') return false;
@@ -47,9 +60,9 @@ export class OrderStore {
     renameSync(this.write(order, result), this.path(order));
     return result;
   }
-  private write(order: Order, result: Result) {
+  private write(order: Order, result: Result, expiresAt?:number) {
     const tmp = join(this.dir, randomUUID() + '.tmp');
-    writeFileSync(tmp, JSON.stringify({order, result, timestamp:new Date().toISOString()}), {flag: 'wx', mode: 0o600, flush: true});
+    writeFileSync(tmp, JSON.stringify({order, result, expiresAt, timestamp:new Date().toISOString()}), {flag: 'wx', mode: 0o600, flush: true});
     return tmp;
   }
 }

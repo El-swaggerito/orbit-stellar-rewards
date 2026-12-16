@@ -65,6 +65,14 @@ describe('order rewards', () => {
       await expect(service.confirmOrder(order)).rejects.toThrow(message);
       expect(submit).not.toHaveBeenCalled();
     });
+  it('retries a failed record only for the original payload and serializes replays',async()=>{
+    const {service,submit}=fixture();
+    submit.mockImplementationOnce(async signed=>({hash:TransactionBuilder.fromXDR(signed,Networks.TESTNET).hash().toString('hex'),status:'failed',error:'failed'}));
+    expect((await service.confirmOrder(order)).status).toBe('failed');
+    await expect(service.confirmOrder({...order,milestone:'changed'})).rejects.toThrow('already belongs');
+    const [a,b]=await Promise.all([service.confirmOrder(order),service.confirmOrder(order)]);
+    expect(a.status).toBe('rewarded');expect(b).toEqual(a);expect(submit).toHaveBeenCalledTimes(2);
+  });
   it('checks the signing address', () => {
     expect(()=>new EnvSecretSigner(order.customerAddress,key.secret())).toThrow('mismatch');
   });
@@ -79,6 +87,9 @@ describe('order rewards', () => {
       expect((await app.inject({...post,headers,payload:{...order,customerAddress:'bad'}})).statusCode).toBe(400);
       expect(submit).not.toHaveBeenCalled();
       expect((await app.inject({...post,headers})).json().status).toBe('rewarded');
+      expect((await app.inject('/orders/o-1')).statusCode).toBe(401);
+      expect((await app.inject({url:'/orders/missing',headers})).statusCode).toBe(404);
+      expect((await app.inject({url:'/orders/o-1',headers})).json()).toMatchObject({...order,status:'rewarded'});
       const recent = await app.inject({url:'/rewards/recent', headers});
       expect(recent.json()[0]).toMatchObject({orderId:'o-1',customer:order.customerAddress,status:'rewarded',timestamp:expect.any(String)});
       for (const origin of ['http://127.0.0.1:3000','https://example.org']) {

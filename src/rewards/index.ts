@@ -3,6 +3,7 @@ import { StellarCampaignReader, StellarCampaignWriter, CampaignContractError,
 import { Networks, TransactionBuilder, scValToNative, type xdr } from '@stellar/stellar-sdk';
 import type { Config, Order } from '../config.js';
 import { CliSigner, EnvSecretSigner, type Signer } from '../signer/index.js';
+import { reconcile, sorobanLookup, type Lookup } from './reconcile.js';
 import { OrderStore, ServiceError, type Result } from './store.js';
 
 export type Writer = Pick<StellarCampaignWriter, 'prepareVerifyAndAllocateReward' | 'submitSignedTransaction'>;
@@ -24,7 +25,15 @@ export class RewardsService {
   private queue = Promise.resolve();
   constructor(private readonly id: bigint, private readonly reader: Reader,
     private readonly writer: Writer, private readonly signer: Signer,
-    private readonly store: OrderStore) {}
+    private readonly store: OrderStore, private readonly lookup?: Lookup) {}
+
+  orderStatus(orderId:string){
+    const row=this.store.lookup(orderId);
+    return row && {...row.order,...row.result};
+  }
+  async reconcile(){
+    if(this.lookup)await reconcile(this.store,this.lookup,customer=>this.reader.claimableReward(this.id,customer),amount);
+  }
 
   recent() { return this.store.recent(); }
   async summary() {
@@ -46,7 +55,7 @@ export class RewardsService {
   }
   private async process(order: Order): Promise<Result> {
     const saved = this.store.get(order);
-    if (saved) return saved;
+    if (saved && saved.status!=='failed') return saved;
     let hash: string | null = null;
     try {
       const prepared = await this.writer.prepareVerifyAndAllocateReward({
@@ -56,9 +65,12 @@ export class RewardsService {
       if (prepared.networkPassphrase !== Networks.TESTNET || prepared.accountToSign !== this.signer.address)
         throw new ServiceError('Unexpected network or signing account', 500);
       const signed = await this.signer.sign(prepared.unsignedXdr, prepared.networkPassphrase);
-      const txHash = Buffer.from(TransactionBuilder.fromXDR(signed, Networks.TESTNET).hash()).toString('hex');
+      const tx=TransactionBuilder.fromXDR(signed,Networks.TESTNET);
+      const txHash = Buffer.from(tx.hash()).toString('hex');
+      const expiresAt=Number('timeBounds' in tx && tx.timeBounds?.maxTime);
+      if(!Number.isSafeInteger(expiresAt) || expiresAt<=0)throw new ServiceError('Transaction requires an expiry',500);
       const pending: Result = {status: 'pending', txHash, rewardAmount: null};
-      if (!this.store.reserve(order, pending)) return this.store.get(order)!;
+      if (!this.store.reserve(order, pending, expiresAt)) return this.store.get(order)!;
       hash = txHash;
       const receipt = await this.writer.submitSignedTransaction(signed);
       if (receipt.hash !== hash) return pending;
@@ -98,5 +110,6 @@ export async function connect(c: Config, dir = 'data') {
   if ((await reader.getCampaign(c.CAMPAIGN_ID)).rewardToken !== c.REWARD_TOKEN_ID)
     throw new Error('Campaign reward token mismatch');
   return new RewardsService(c.CAMPAIGN_ID, reader, new StellarCampaignWriter(options), signer,
-    new OrderStore(dir + '/' + c.CAMPAIGN_CONTRACT_ID + '/' + c.CAMPAIGN_ID));
+    new OrderStore(dir + '/' + c.CAMPAIGN_CONTRACT_ID + '/' + c.CAMPAIGN_ID),
+    sorobanLookup(c.RPC_URL,c.CAMPAIGN_CONTRACT_ID,c.CAMPAIGN_ID));
 }
