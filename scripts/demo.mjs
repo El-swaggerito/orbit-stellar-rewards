@@ -32,7 +32,7 @@ try{
   const backend=await api.listen({host:'127.0.0.1',port:0});
   const env=Object.fromEntries(['PATH','HOME','TMPDIR','TEMP','TMP','SystemRoot','USERPROFILE','LOCALAPPDATA'].filter(k=>process.env[k]).map(k=>[k,process.env[k]]));
   const options={
-    cwd:web,stdio:'inherit',env:{...env,NEXT_TELEMETRY_DISABLED:'1',NEXT_PUBLIC_ORBIT_DEMO_WALLET:demoAddress,
+    cwd:web,stdio:'inherit',env:{...env,NEXT_TELEMETRY_DISABLED:'1',ORBIT_SIMULATED:'1',NEXT_PUBLIC_ORBIT_DEMO_WALLET:demoAddress,
       WEB_ORIGIN:webOrigin,BACKEND_URL:backend,API_KEY:internalKey,MERCHANT_PASSWORD:password}
   };
   const next='node_modules/next/dist/bin/next';

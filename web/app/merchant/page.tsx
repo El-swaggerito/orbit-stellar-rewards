@@ -1,7 +1,7 @@
 'use client';
 import {demoWallet} from '../../lib/demo';
 import {useCallback,useEffect,useState} from 'react';
-import {ArrowUpRight,ArrowDownLeft,CalendarDays,ChartPie,CheckCheck,RefreshCw,Wallet} from 'lucide-react';
+import {ArrowUpRight,ArrowDownLeft,CalendarDays,ChartPie,CheckCheck,RefreshCw,LogOut,Wallet} from 'lucide-react';
 import {date,explorer,short} from '../../lib/format';
 
 type Order={id:string;customerName:string;customerContact:string;total:number;customerWalletAddress?:string;
@@ -16,6 +16,7 @@ export default function Merchant(){
     setBusy(true);setError(false);
     try{
       const res=await fetch('/api/merchant',{cache:'no-store'});
+      if(res.status===401){window.location.replace('/sign-in');return}
       if(!res.ok) throw Error();
       setData(await res.json());
     }catch{setError(true)}finally{setBusy(false)}
@@ -36,11 +37,19 @@ export default function Merchant(){
     }catch{setNotice('Could not verify the decision. Check the order status before retrying.')}
     finally{await refresh();setDecision('')}
   }
+  async function signOut(){
+    try{
+      const res=await fetch('/api/session',{method:'DELETE',headers:{'Content-Type':'application/json'}});
+      if(res.ok){window.location.replace('/sign-in');return}
+    }catch{}
+    setNotice('Sign-out failed. Please try again.');
+  }
   const s=data?.summary;
   return <>
     <div className="row mb-8"><div><p className="eyebrow">Merchant dashboard</p>
       <h1>{s?.name || 'Campaign overview'}</h1></div>
-      <button className="outlineBtn" onClick={refresh} disabled={busy}><RefreshCw size={16} className={busy?'animate-spin':''}/>Refresh</button></div>
+      <div className="flex gap-2"><button className="outlineBtn" onClick={refresh} disabled={busy}><RefreshCw size={16} className={busy?'animate-spin':''}/>Refresh</button>
+      <button className="outlineBtn" onClick={signOut}><LogOut size={16}/>Sign out</button></div></div>
     {error && <p className="alert" role="alert">Could not load campaign data. Try refreshing.</p>}
     {!s && busy && <p role="status">Loading campaign…</p>}
     {s && data && <>
