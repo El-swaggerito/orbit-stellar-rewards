@@ -1,8 +1,24 @@
-# Stellar Order Rewards
+# Orbit · Stellar Order Rewards
+
+Orbit helps small Nigerian merchants take food orders in chat and reward repeat customers. A customer picks items and connects a wallet. The server checks catalog prices, and only the merchant can approve an order for rewards. Axionvera records the allocation on Stellar testnet. The customer reviews and signs the claim in their own wallet.
+
+## Quick start
+
+Use Node 20.19+ within 20.x and npm 10. Paste this repository's clone URL or local checkout path when prompted. The demo needs no credentials or live services.
+
+```sh
+printf "Clone URL or local path? " && read -r REPO_URL
+git clone --no-local "$REPO_URL" stellar-order-rewards
+cd stellar-order-rewards
+npm ci
+npm run demo:chat
+```
+
+[Record the three-minute demo](docs/DEMO.md) · [Live verification](#live-verification) · [Testnet receipts](#contract-ids-and-transaction-hashes) · [Security notes](SECURITY_NOTES.md)
 
 ## What it does
 
-Orbit lets customers order from a Nigerian food catalog in chat. The server computes totals and the merchant reviews each order. A Fastify backend allocates a fixed campaign reward to a Stellar customer when a trusted order system confirms a milestone. Customers can claim their balance in the companion wallet app. Amounts in API responses are decimal AXRWD strings, with seven decimals on-chain.
+The demo takes a sample order through all four chat tools using a temporary store. The configured app connects a live model, a merchant dashboard and customer claims. The API returns decimal AXRWD strings. One AXRWD equals 10,000,000 on-chain units.
 
 ## Who it's for
 
@@ -35,11 +51,19 @@ The existing reward pipeline works as follows.
 1. Fastify limits each IP to 60 requests per minute. The confirmation route checks the API key and validates the payload with Zod.
 2. The rewards service serializes writes for the verifier account. It uses the order ID as the contract's merchant reference and the customer as the agent.
 3. An interchangeable signer signs prepared testnet XDR using a local Stellar CLI identity or an environment secret. Startup checks the signer address and the campaign's reward token.
-4. Before calling the SDK submission method, the service atomically creates a per-order JSON record containing the signed transaction hash. The store lives under `data/<contract>/<campaign>/`. A confirmed receipt supplies the allocated amount. Subsequent calls return the stored result.
+4. Before calling the SDK submission method, the service atomically creates a per-order JSON record containing the signed transaction hash. The store lives under `data/<contract>/<campaign>/`. A confirmed receipt supplies the allocated amount. Pending and successful requests replay the stored result.
 
-## What's inherited from Axionvera vs new in this repo
+## Inherited from Axionvera vs new in this repo
 
-Axionvera provides the deployed campaign contract, campaign rules, verifier authorization, on-chain duplicate protection, typed readers and writers, transaction preparation, submission, polling and contract error codes. This repo adds HTTP endpoints, authentication, validation, signing adapters, response mapping and local replay protection. It also adds the [catalog](catalog.json), chat tools, merchant dashboard and wallet claim flow.
+**Inherited.** [Axionvera Network](https://github.com/Axionvera/axionvera-network) supplies the deployed campaign contract, fixed milestone rules, verifier authorization, reward caps, duplicate protection and claims. [Axionvera SDK](https://github.com/Axionvera/axionvera-sdk) supplies the typed campaign reader and writer, transaction preparation, submission, polling and error codes.
+
+**Built here**
+
+- [Assistant](src/assistant/) and [catalog](catalog.json) implement provider selection, session history and the four permitted tools.
+- [Shop orders](src/orders.ts) and [Fastify routes](src/app.ts) validate prices and separate pending orders from merchant-only actions.
+- [Signer adapters](src/signer/) and [rewards service](src/rewards/) manage verifier signing, persistent receipts, retries and [RPC reconciliation](src/rewards/reconcile.ts).
+- [Claim validation](src/claims.ts) checks signed envelopes. The [shop](web/app/shop/), [merchant dashboard](web/app/merchant/) and [wallet claim page](web/app/claim/) use [server-side routes](web/app/api/).
+- [Demo and verification scripts](scripts/), [backend tests](test/) and [web tests](web/test/) exercise the flow.
 
 The public npm lookup for `@axionvera/core` returned E404. The file dependency in package.json uses the MIT package (one documentation link corrected, see [third-party notices](THIRD_PARTY_NOTICES.md)) from the earlier SDK probe, built from Axionvera SDK commit `85bc34badc70e682d83bcd3ec848da2e7ca348cd`. No sibling checkout or private registry is needed. To refresh it, build the core workspace in a separate SDK checkout, run `npm pack` in its packages/core directory, replace the vendor archive, update the dependency path and regenerate the lockfile with npm install.
 
@@ -76,6 +100,7 @@ The command builds TypeScript and serves on the configured PORT (3080 by default
 
 | Endpoint | Behavior |
 | --- | --- |
+| GET /orders/:orderId | Requires x-api-key. Returns the recorded reward status, customer address, milestone, hash and amount. Returns 404 before a reward attempt is recorded. |
 | GET /health | Process liveness. Returns HTTP 200 while running. |
 | GET /customers/:address/rewards | Public campaign claimable and lifetime earnings. |
 | POST /orders/confirm | Requires x-api-key. See the request below. |
@@ -104,6 +129,12 @@ JS
 
 An identical local replay returns the original HTTP 200 result. A conflicting payload for a stored order returns 409. If simulation detects an existing on-chain activation (#17) without a local result, the response is HTTP 200 with status `already_rewarded` and null amount and hash. Campaign errors such as #8 return 409. Uncertain submissions stay pending (202) with the hash. Invalid requests, authentication failures and rate limiting return 400, 401 and 429 respectively.
 
+### Recovering an uncertain transaction
+
+On startup and every 60 seconds, the API checks each pending hash using Soroban RPC. Success becomes `rewarded` and failure becomes `failed`. For a missing hash, the service waits until the ledger close time passes the signed expiry. It then checks the claimable balance and the contract's activation marker for that campaign, order ID and milestone. The balance alone cannot identify an order. A present marker means `already_rewarded`. A verified absence permits an explicit retry. Unavailable or stale evidence leaves the record pending.
+
+The worker never signs or submits. Refresh the dashboard to see the outcome. For a failure, choose **Retry reward** or repeat the authenticated confirmation with the same order ID, customer and milestone. The server prepares a fresh transaction and the contract checks the same activation key. A pending or successful result is returned without resubmission.
+
 ### Tests
 
 - `npm run build` compiles the app and tests under strict TypeScript.
@@ -116,12 +147,14 @@ Stellar testnet campaigns 1 and 2 share the same contract. Each allocation below
 
 | Item | ID or transaction hash |
 | --- | --- |
-| Campaign contract | `CBMGF4NQVMVEWO3IQRI2XEEI75QVMDVJJE7T765KBLQ2GWBYHHHVSWGD` |
-| AXRWD token | `CCHP3ZS5CAYT6NUZ2M4QOJHBLPBAB5XIUBJVHCHXUSKJ7HEZLFJNZOXW` |
+| Campaign contract | [CBMGF4NQVMVEWO3IQRI2XEEI75QVMDVJJE7T765KBLQ2GWBYHHHVSWGD](https://stellar.expert/explorer/testnet/contract/CBMGF4NQVMVEWO3IQRI2XEEI75QVMDVJJE7T765KBLQ2GWBYHHHVSWGD) |
+| AXRWD token | [CCHP3ZS5CAYT6NUZ2M4QOJHBLPBAB5XIUBJVHCHXUSKJ7HEZLFJNZOXW](https://stellar.expert/explorer/testnet/contract/CCHP3ZS5CAYT6NUZ2M4QOJHBLPBAB5XIUBJVHCHXUSKJ7HEZLFJNZOXW) |
 | Campaign WASM upload | [1daca30f2ab936cd462037b175bdc5e8a87c1670f39da9043b95a4c0ae97894e](https://stellar.expert/explorer/testnet/tx/1daca30f2ab936cd462037b175bdc5e8a87c1670f39da9043b95a4c0ae97894e) |
 | Campaign deployment | [f68957c1aaffaabb5f4404ddc20cbb90e601b9f8c128f21bc60b03674298c41f](https://stellar.expert/explorer/testnet/tx/f68957c1aaffaabb5f4404ddc20cbb90e601b9f8c128f21bc60b03674298c41f) |
 | Campaign initialization | [63dcc02f3f8d2c22fd779c3b755080e6f0974759d63fcae0451ae53adb113011](https://stellar.expert/explorer/testnet/tx/63dcc02f3f8d2c22fd779c3b755080e6f0974759d63fcae0451ae53adb113011) |
 | AXRWD deployment | [6c35d58e2f2c3a4b82b62f1e1da4d5a3ba1ffa1642158d914cd10fe1d4814ebc](https://stellar.expert/explorer/testnet/tx/6c35d58e2f2c3a4b82b62f1e1da4d5a3ba1ffa1642158d914cd10fe1d4814ebc) |
+| Merchant · enable AXRWD | [3c94af034baa92aaa37516c1254f70562d3380e1ff0576b69bbc16df4a2559c3](https://stellar.expert/explorer/testnet/tx/3c94af034baa92aaa37516c1254f70562d3380e1ff0576b69bbc16df4a2559c3) |
+| Mint test AXRWD | [1c05fd619fc4c09c45bf907a7b2d7c84c45d6b1eabb47874e94afe470af86942](https://stellar.expert/explorer/testnet/tx/1c05fd619fc4c09c45bf907a7b2d7c84c45d6b1eabb47874e94afe470af86942) |
 | Campaign 1 · create | [829f369b2c00f13afe6ff03e26b10345842e5ea93b5ee1ddf3455071262529d7](https://stellar.expert/explorer/testnet/tx/829f369b2c00f13afe6ff03e26b10345842e5ea93b5ee1ddf3455071262529d7) |
 | Campaign 1 · fund | [326b95c053723b52d4e07877bc623c413c978ccacde2453e80fc5eae3be7cbb3](https://stellar.expert/explorer/testnet/tx/326b95c053723b52d4e07877bc623c413c978ccacde2453e80fc5eae3be7cbb3) |
 | Campaign 1 · milestone | [989f943ddd9b6ec245631c4776bd15d1b9ab994776d0994bfd6cc5eb3236fb02](https://stellar.expert/explorer/testnet/tx/989f943ddd9b6ec245631c4776bd15d1b9ab994776d0994bfd6cc5eb3236fb02) |
@@ -130,13 +163,14 @@ Stellar testnet campaigns 1 and 2 share the same contract. Each allocation below
 | Campaign 1 · allocate order-001 | [1b359f129fb5d1f42853dba7419bddd1e4c94ee5da3b13076e203b2e3fc24e0a](https://stellar.expert/explorer/testnet/tx/1b359f129fb5d1f42853dba7419bddd1e4c94ee5da3b13076e203b2e3fc24e0a) |
 | Campaign 1 · claim 2 AXRWD | [4833cfe3e7cb8c0ddce79bbcb2c577c5db3b2a793b057ac499dda349f1d8d2df](https://stellar.expert/explorer/testnet/tx/4833cfe3e7cb8c0ddce79bbcb2c577c5db3b2a793b057ac499dda349f1d8d2df) |
 | Campaign 1 · pause | [7b05640e40817cf0e2584ab3c0036e47a2d38acccfaf2751cffd36af32b0c16c](https://stellar.expert/explorer/testnet/tx/7b05640e40817cf0e2584ab3c0036e47a2d38acccfaf2751cffd36af32b0c16c) |
-| Campaign 2 · create | `9795bfde9fc34825d10469a4f0a32d7680c70facc90accfc2a0ed29ff8dd299e` |
-| Campaign 2 · fund 100 AXRWD | `1abde62ad0ca30c4ab53cd8277356b4fb99db57fa2fe03234f6f01b6f7e76d05` |
-| Campaign 2 · milestone | `4d1cd593b96f0f77b231d6ac7d8281b8ab43e660752803391599da517824fdca` |
-| Campaign 2 · verifier | `c1ff54f6ffefeb6271cd1f414c08b6ca531149f33926af1a094677647bd6bd58` |
-| Campaign 2 · allocate order-003 | `387a77e5d0d720f7eacd81b63cf9a16631f1c03f2fd3b2fd6db91929b5616e03` |
+| Campaign 2 · create | [9795bfde9fc34825d10469a4f0a32d7680c70facc90accfc2a0ed29ff8dd299e](https://stellar.expert/explorer/testnet/tx/9795bfde9fc34825d10469a4f0a32d7680c70facc90accfc2a0ed29ff8dd299e) |
+| Campaign 2 · fund 100 AXRWD | [1abde62ad0ca30c4ab53cd8277356b4fb99db57fa2fe03234f6f01b6f7e76d05](https://stellar.expert/explorer/testnet/tx/1abde62ad0ca30c4ab53cd8277356b4fb99db57fa2fe03234f6f01b6f7e76d05) |
+| Campaign 2 · milestone | [4d1cd593b96f0f77b231d6ac7d8281b8ab43e660752803391599da517824fdca](https://stellar.expert/explorer/testnet/tx/4d1cd593b96f0f77b231d6ac7d8281b8ab43e660752803391599da517824fdca) |
+| Campaign 2 · verifier | [c1ff54f6ffefeb6271cd1f414c08b6ca531149f33926af1a094677647bd6bd58](https://stellar.expert/explorer/testnet/tx/c1ff54f6ffefeb6271cd1f414c08b6ca531149f33926af1a094677647bd6bd58) |
+| Campaign 2 · allocate order-003 | [387a77e5d0d720f7eacd81b63cf9a16631f1c03f2fd3b2fd6db91929b5616e03](https://stellar.expert/explorer/testnet/tx/387a77e5d0d720f7eacd81b63cf9a16631f1c03f2fd3b2fd6db91929b5616e03) |
 | Campaign 2 · allocate order-004 | [073f39c91b8354e6128149e6171e36c0e808239233d38ba70e0e289d351bd948](https://stellar.expert/explorer/testnet/tx/073f39c91b8354e6128149e6171e36c0e808239233d38ba70e0e289d351bd948) |
 | Campaign 2 · allocate order-005 | [5b83868a5fda199d7aa5994e3a75ba48e0ad299c7689ebdf4948be532baa9a2a](https://stellar.expert/explorer/testnet/tx/5b83868a5fda199d7aa5994e3a75ba48e0ad299c7689ebdf4948be532baa9a2a) |
+| Campaign 2 · customer enables AXRWD | [5d60e7eedde3526868186cebe3269fc02a222487ebf743387354d1939c62ecfe](https://stellar.expert/explorer/testnet/tx/5d60e7eedde3526868186cebe3269fc02a222487ebf743387354d1939c62ecfe) |
 | Campaign 2 · claim 2 AXRWD after order-005 | [e2b7a1b9f42490de21e550530df61e5e921ced06becfaffe84f58c8188a3e1cd](https://stellar.expert/explorer/testnet/tx/e2b7a1b9f42490de21e550530df61e5e921ced06becfaffe84f58c8188a3e1cd) |
 | Campaign 2 · merchant-approved chat allocation | [c19cdd72d1827117e582b76bf329e7e2c2f71e3c89f9b4e1ea316137a4b50f62](https://stellar.expert/explorer/testnet/tx/c19cdd72d1827117e582b76bf329e7e2c2f71e3c89f9b4e1ea316137a4b50f62) |
 
@@ -146,7 +180,8 @@ Stellar testnet campaigns 1 and 2 share the same contract. Each allocation below
 
 - Testnet only. Campaign 2 expires January 14, 2027 at 13:46:08 UTC. Contract state may disappear after testnet resets.
 - Keep the data directory on persistent local storage. This is a single-instance service with an in-memory rate limit and a local filesystem supporting hard links. Separate instances without shared state cannot enforce the same order ID across different milestones.
-- There is no automatic reconciliation of pending transactions. Check the stored hash on testnet before any manual recovery. Retrying an identical request will never resubmit a pending transaction.
+- Merchant login uses one shared password. There are no individual staff accounts or customer notifications. Customers must revisit the shop or rewards page for updates.
+- RPC outages can delay reconciliation. Keep the local receipts and never reset the store to bypass a pending transaction.
 - The caller is responsible for checking that the order is genuine. The service does not integrate with a payment processor or manage campaigns. Only the customer signs receiving permissions and claims.
 - The CLI signer was used for the live write. The environment signer was exercised offline. The CLI signer runs synchronously and is intended for local development.
 
@@ -159,6 +194,10 @@ Use Node 20 for the API and Node 22.12+ for the separate Next.js app (tested on 
 - GET /campaign/summary and /campaigns/summary return decimal token strings and Unix timestamps in seconds. GET /rewards/recent requires x-api-key.
 - POST /claims/prepare accepts customerAddress. It returns a receiving-permission or claim envelope, or nothing_to_claim. POST /claims/submit accepts step and signedXdr. Only an exact prepared transaction with one matching account signature can be relayed. The single-use preparation cache expires in three minutes and is cleared on restart. Multisig and fee-bump envelopes are unsupported. If confirmation times out, check Stellar Expert before retrying.
 - The automated submission tests use local signed fixtures and a mock transport. The optional live test queries rewards only.
+
+## Reset local demo orders
+
+Stop the API and run `npm run demo:seed` from a Git checkout. The script targets the testnet campaign selected by the local environment or the example defaults. It stages two pending orders for the demo wallet (override with `DEMO_WALLET_ADDRESS`), archives the previous shop orders under `data/backups/` and preserves all reward receipts. It refuses symlinks, tracked data and unresolved transactions. Restart the API and refresh the merchant dashboard. The seed command never contacts Stellar. Treat the ignored backups as private customer data.
 
 ## Shop configuration and demo
 
@@ -188,13 +227,13 @@ The OpenAI-compatible adapter sends assistant tool_calls followed by a role=tool
 
 - POST /assistant/chat accepts JSON with sessionId (16–96 URL-safe letters, digits, underscores or hyphens) and message (1–1,000 characters). Use a random UUID per session. A public address supplied in the message is validated and remembered for future orders. The UI includes the connected public address automatically.
 - The server keeps the latest 10 user/reply pairs per session in memory, expires idle sessions after 30 minutes, permits 12 messages per minute per session and bounds the tool loop. Session IDs are bearer identifiers. Do not share them. Order status tools check session ownership.
-- GET /merchant/orders and POST /merchant/orders/:id/confirm or /reject require x-api-key. The server gets the wallet from the saved order and always uses order_confirmed. A repeated confirmation returns the saved result. An uncertain submission needs manual reconciliation.
+- GET /merchant/orders and POST /merchant/orders/:id/confirm or /reject require x-api-key. The server gets the wallet from the saved order and always uses order_confirmed. A repeated confirmation returns the saved result. Pending transactions are checked automatically. Only failed attempts are retryable.
 - The catalog uses whole naira. Tools accept catalog IDs and positive integer quantities. Unknown items, supplied prices and supplied totals are rejected. The service computes and stores line prices and the total. The model cannot supply the order status or reward amount.
 - Chat goes to the configured model provider in live mode. Use fictitious details for testing. Order contact data and wallet addresses persist in local JSON files under data/orders. There is no automatic deletion or encryption at rest. Wallet addresses are unverified until the customer signs a claim. This is a single-process demo.
 
 ### What was exercised
 
-Vitest uses a mock model and reward writer for authorization, tool, hostile-input and replay tests. The opt-in read test uses real Stellar testnet. The separate scripted HTTP demo used an isolated mock model with the real catalog and order store. It placed one pending order. A separate authenticated merchant API call allocated 2 AXRWD on testnet in [ledger 6264184](https://stellar.expert/explorer/testnet/tx/c19cdd72d1827117e582b76bf329e7e2c2f71e3c89f9b4e1ea316137a4b50f62). The live Anthropic conversation and customer claim were not exercised in that demo.
+Vitest uses a mock model and reward writer for authorization, tool, hostile-input and replay tests. The opt-in read test uses real Stellar testnet. The separate scripted HTTP demo used an isolated mock model with the real catalog and order store. It placed one pending order. A separate authenticated merchant API call allocated 2 AXRWD on testnet in ledger 6264184 (see the transaction table). The live Anthropic conversation and customer claim were not exercised in that demo.
 
 
 ## Live verification
