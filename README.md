@@ -56,7 +56,7 @@ Sign in at **Merchant → Campaign setup**. Connect the campaign owner’s funde
 
 In `npm run demo`, choose **Use demo merchant wallet**. All seven approvals are simulated and the practice campaign stays separate from the demo shop. Live setup also leaves the running shop unchanged. Set `CAMPAIGN_ID` on the backend and restart to select a completed campaign. Startup identifies missing, disabled or incorrectly priced tiers.
 
-The live example uses campaign **3**, funded with **200 AXRWD** and capped at **50 AXRWD per customer**. The merchant signed setup transactions with the Stellar CLI keystore. The first chat purchase (₦3,100) earned 2 AXRWD under `order_medium`. See the [receipts](#contract-ids-and-transaction-hashes).
+The CLI example uses campaign **3**, funded with **200 AXRWD** and capped at **50 AXRWD per customer**. The merchant signed setup transactions with the Stellar CLI keystore. The first chat purchase (₦3,100) earned 2 AXRWD under `order_medium`. Campaign **4** (Weeken rewards) was created through the browser wizard and funded with 100 AXRWD. See the [receipts](#contract-ids-and-transaction-hashes).
 
 ## Live architecture
 
@@ -129,7 +129,7 @@ One ₦3,100 order remained pending. The model declined price changes, unauthori
 
 ## Contract IDs and transaction hashes
 
-Stellar testnet campaigns 1, 2 and 3 share the same contract. Each allocation below was 2 AXRWD. Claims withdraw the accumulated balance for a campaign. Rejected simulations have no transaction hash. The order-004 allocation run on December 15, 2026 returned the same hash for both calls. Claimable and lifetime earnings each rose from 2 to 4 AXRWD.
+Stellar testnet campaigns 1 through 4 share the same contract. Each allocation below was 2 AXRWD. Claims withdraw the accumulated balance for a campaign. Rejected simulations have no transaction hash. The order-004 allocation run on December 15, 2026 returned the same hash for both calls. Claimable and lifetime earnings each rose from 2 to 4 AXRWD.
 
 | Item | ID or transaction hash |
 | --- | --- |
@@ -167,14 +167,23 @@ Stellar testnet campaigns 1, 2 and 3 share the same contract. Each allocation be
 | Campaign 3 · repeat_customer · 4 AXRWD | [c3836ebcfb795f073717e310586a2bab5ced4d30db5dae3114262c6afa303c61](https://stellar.expert/explorer/testnet/tx/c3836ebcfb795f073717e310586a2bab5ced4d30db5dae3114262c6afa303c61) |
 | Campaign 3 · register verifier | [05f0c2155552fe99462fbb1946500d92f8f0a3cd80c53dd402fb512f2b41076b](https://stellar.expert/explorer/testnet/tx/05f0c2155552fe99462fbb1946500d92f8f0a3cd80c53dd402fb512f2b41076b) |
 | Campaign 3 · chat order · 2 AXRWD allocated | [4020cd716305ec31dae15ae58f697c3d01bdab34be8c41ef038197534955e1e3](https://stellar.expert/explorer/testnet/tx/4020cd716305ec31dae15ae58f697c3d01bdab34be8c41ef038197534955e1e3) |
+| **Campaign 4 (created with a browser wallet through the setup wizard)** | **Stellar testnet** |
+| Campaign 4 · create · cap 50 AXRWD | [c5dc1aa5aa0ad14d6795601617af57c7bd99ac87cd326d9e24c6edeeee782666](https://stellar.expert/explorer/testnet/tx/c5dc1aa5aa0ad14d6795601617af57c7bd99ac87cd326d9e24c6edeeee782666) |
+| Campaign 4 · fund 100 AXRWD | [70fe1cf60afdea5d7b6938146d4ec4d20a43880e2eb92192a7e3c08987ee804f](https://stellar.expert/explorer/testnet/tx/70fe1cf60afdea5d7b6938146d4ec4d20a43880e2eb92192a7e3c08987ee804f) |
+| Campaign 4 · order_small · 1 AXRWD | [0cf2b5717ff43e0cec3bae02b9ce133cb4181962f1f8f1490317b94b23a8ca0d](https://stellar.expert/explorer/testnet/tx/0cf2b5717ff43e0cec3bae02b9ce133cb4181962f1f8f1490317b94b23a8ca0d) |
+| Campaign 4 · order_medium · 2 AXRWD | [b0533ec48a92489da04ef78f56c6f7411bc0c338467a001e4d4cf8af7757abde](https://stellar.expert/explorer/testnet/tx/b0533ec48a92489da04ef78f56c6f7411bc0c338467a001e4d4cf8af7757abde) |
+| Campaign 4 · order_large · 3 AXRWD | [80e504607999327f0781def7a7e1779216ff261115edd9feb10adc2be09343c4](https://stellar.expert/explorer/testnet/tx/80e504607999327f0781def7a7e1779216ff261115edd9feb10adc2be09343c4) |
+| Campaign 4 · repeat_customer · 4 AXRWD | [8d9b38ffcde3ee642c7c37a1e5adc89c3c23d4fe60a49c590781c8394257155f](https://stellar.expert/explorer/testnet/tx/8d9b38ffcde3ee642c7c37a1e5adc89c3c23d4fe60a49c590781c8394257155f) |
+| Campaign 4 · register verifier | [74dca5f8f8853d6df7ad8d5c2eb7af1393b56be767d088ee39562b097309d892](https://stellar.expert/explorer/testnet/tx/74dca5f8f8853d6df7ad8d5c2eb7af1393b56be767d088ee39562b097309d892) |
 
 ## Known limitations
 
 - Mock chat follows a fixed demo script. Offline tests simulate model responses, reward submission and wallet interactions. See [live verification](#live-verification) for real provider and testnet runs.
 
-- Testnet only. Campaign 3 expires January 15, 2027 at 13:23:16 UTC. Contract state may disappear after testnet resets.
+- Testnet only. Campaigns 3 and 4 expire on January 15, 2027 at 13:23:16 and 23:59:59 UTC respectively. Contract state may disappear after testnet resets.
 - Keep the data directory on persistent local storage. This is a single-instance service with an in-memory rate limit and a local filesystem supporting hard links. Separate instances without shared state cannot enforce the same order ID across different milestones.
 - Merchant login uses one shared password. Five failed sign-ins in a minute temporarily block the shared account on this server. Signed sessions expire after eight hours. There are no individual staff accounts or customer notifications. Customers must revisit the shop or rewards page for updates.
 - RPC outages can delay reconciliation. Keep the local receipts and never reset the store to bypass a pending transaction.
 - The caller is responsible for checking that the order is genuine. The service does not integrate with a payment processor. Only the customer signs receiving permissions and claims.
-- The CLI signer was used for the live write. The environment signer was exercised offline. The CLI signer runs synchronously and is intended for local development.
+- The campaign wizard was tested with a real browser wallet on Stellar testnet (campaign 4). It does not automatically switch the live shop to a newly created campaign. Set `CAMPAIGN_ID` in the server environment and restart the backend to switch.
+- The CLI signer was used for campaign 3 setup. The environment signer was exercised offline. The CLI signer runs synchronously and is intended for local development.

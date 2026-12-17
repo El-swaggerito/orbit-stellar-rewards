@@ -8,7 +8,7 @@ Run `npm run demo`, then open [Merchant](http://127.0.0.1:3100/merchant). Under 
 
 In Merchant, expand **Campaign setup** and choose **Use demo merchant wallet**. Name the campaign “Weekend rewards”, keep the 50 AXRWD cap and a future end date, then click **Create campaign**. Fund it with 200 AXRWD. Click **Apply tier** for each of the four amounts, then **Register assistant**. Show the seven simulated receipts and the campaign summary. This rehearsal leaves the demo shop intact.
 
-For a live walkthrough, use the existing campaign 3 and its [Stellar Expert receipts](../README.md#contract-ids-and-transaction-hashes). Creating another campaign requires seven new wallet approvals and a separate transfer of test tokens.
+For a live walkthrough, check which campaign the server uses. Show the [Stellar Expert receipts](../README.md#contract-ids-and-transaction-hashes) for campaign 4 to demonstrate browser-wallet setup or campaign 3 for CLI setup. Creating another campaign requires seven new wallet approvals and a separate transfer of test tokens.
 
 ### Show reward tiers
 
