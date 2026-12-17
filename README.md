@@ -1,5 +1,7 @@
 # Orbit · Stellar Order Rewards
 
+**Hosted demo (Simulated mode)** — `<YOUR_PUBLIC_URL>/shop` · [Deployment guide](docs/DEPLOY.md)
+
 Orbit helps small Nigerian merchants take food orders in chat and reward repeat customers. A customer picks items and connects a wallet. The server checks catalog prices, and only the merchant can approve an order for rewards. Axionvera records the allocation on Stellar testnet. The customer reviews and signs the claim in their own wallet.
 
 The merchant dashboard tracks daily reward spending and warns before the shop runs out. Orders that would exceed the shop or wallet limit stay pending for later approval.
@@ -24,7 +26,7 @@ npm run demo
 Wait for Next.js to report **Ready**. The launcher installs missing dependencies, builds both apps and prints the local merchant login. Use the exact host below. Every page shows **Simulated mode** in the footer.
 
 1. [Shop](http://127.0.0.1:3100/shop) — Choose **Show the menu**, **Demo order**, then **Place demo order**. One jollof and one zobo cost ₦3,100. A sample wallet is connected automatically.
-2. [Merchant](http://127.0.0.1:3100/merchant) — On the sign-in page, select **Fill demo credentials**, then **Sign in**. Check Ada’s order and choose **Confirm**. Accept the prompt to allocate 2 simulated AXRWD. Use **Sign out** when finished.
+2. [Merchant](http://127.0.0.1:3100/merchant) — On the sign-in page, select **Fill demo credentials**, then **Sign in**. Check the sample order and choose **Confirm**. Accept the prompt to allocate 2 simulated AXRWD. Use **Sign out** when finished.
 3. [My rewards](http://127.0.0.1:3100/claim) — Choose **Use demo wallet**, then **Claim 2 AXRWD**. The available amount drops to zero and lifetime earnings stay at 2. Refresh the merchant page to see the claimed total.
 
 Press **Ctrl+C** to stop. The demo keeps its web build and order data in a temporary folder. It uses scripted replies, a simulated writer restricted to testnet configuration and a local claim receipt. No transactions leave your computer. The fixed demo login is public and must never be reused for a live deployment.
@@ -126,7 +128,7 @@ Use Node 22.12+ for both terminals. Install with `npm ci` at the root and `npm c
 - Install the reward tiers above before accepting shop approvals. Configure a funded, registered testnet verifier and the matching campaign and token. The example public address gives no signing access. Leave `ASSISTANT_SECRET` blank for Stellar CLI identity `assistant`, or supply its matching server-side secret.
 - The default `openai_compatible` provider uses NEAR AI Cloud. Set `LLM_API_KEY` and `ASSISTANT_MODEL` in the backend only. The default URL is `https://cloud-api.near.ai/v1`. Missing live credentials or model return HTTP 503. Setting `ASSISTANT_PROVIDER=mock` alone replaces chat only and leaves real testnet actions enabled.
 - Run `npm start` at the root. In another terminal run `cd web && npm run build && npm start -- -p 3001`. Use [the recording guide](docs/DEMO.md) for the wallet flow.
-- Optional local reset with the API stopped: `npm run demo:seed` archives existing shop orders, keeps receipts and creates two pending samples for the configured testnet campaign. See [recovery guidance](docs/RECONCILIATION.md) before resetting.
+- Optional local reset with the API stopped (synthetic wallet by default, override with `DEMO_WALLET_ADDRESS`): `npm run demo:seed` archives existing shop orders, keeps receipts and creates two pending samples for the configured testnet campaign. See [recovery guidance](docs/RECONCILIATION.md) before resetting.
 
 ## Live verification
 
