@@ -1,6 +1,8 @@
 # Orbit · Stellar Order Rewards
 
-**Hosted demo (Simulated mode)** — `<YOUR_PUBLIC_URL>/shop` · [Deployment guide](docs/DEPLOY.md)
+**[Hosted demo (Simulated mode)](https://orbit-simulated-demo.onrender.com/shop)** · [Merchant dashboard](https://orbit-simulated-demo.onrender.com/merchant) · [Customer rewards](https://orbit-simulated-demo.onrender.com/claim) · [Deployment guide](docs/DEPLOY.md)
+
+Place a demo order in the shop. On the merchant sign-in page, select **Fill demo credentials**, then **Sign in** to approve it. Open **Customer rewards** to claim the simulated reward. Demo data resets daily. After inactivity, the first visit may take a minute.
 
 Orbit helps small Nigerian merchants take food orders in chat and reward repeat customers. A customer picks items and connects a wallet. The server checks catalog prices, and only the merchant can approve an order for rewards. Axionvera records the allocation on Stellar testnet. The customer reviews and signs the claim in their own wallet.
 
