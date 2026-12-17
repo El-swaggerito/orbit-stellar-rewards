@@ -60,6 +60,14 @@ In `npm run demo`, choose **Use demo merchant wallet**. All seven approvals are 
 
 The CLI example uses campaign **3**, funded with **200 AXRWD** and capped at **50 AXRWD per customer**. The merchant signed setup transactions with the Stellar CLI keystore. The first chat purchase (₦3,100) earned 2 AXRWD under `order_medium`. Campaign **4** (Weeken rewards) was created through the browser wizard and funded with 100 AXRWD. See the [receipts](#contract-ids-and-transaction-hashes).
 
+## Features in action
+
+![Daily reward budget warning with 1 of 7 AXRWD left and one order awaiting approval](docs/screenshots/budget.png)
+*Daily reward budget guard: approvals stop at the limit and stay pending.* [See the blocked approval and retry button](docs/screenshots/budget-blocked.png)
+
+![Campaign setup at step 5 of 7 with creation, funding and two reward tiers marked Simulated](docs/screenshots/wizard.png)
+*Campaign setup wizard*
+
 ## Live architecture
 
 **Only merchant approval can allocate a reward for a shop order.** The AI can create a pending order. It gets no merchant credentials, signer, reward writer or arbitrary HTTP tool. The server reserves the shop- ID prefix, so the older authenticated integration endpoint cannot confirm a chat order.
