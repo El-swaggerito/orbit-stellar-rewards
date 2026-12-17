@@ -93,14 +93,6 @@ export default function Merchant(){
           </div>
         </article>)}
       </section>
-      {s.budget && <section className="panel mt-5 p-5">
-        <div className="row"><strong>Daily reward budget</strong>
-          <span>{s.budget.remaining} of {s.budget.limit} AXRWD left</span></div>
-        <p className="muted mt-1">Includes pending rewards. Resets at 00:00 UTC.</p>
-        {s.budget.warning && <p role="alert" className="mt-3 rounded-xl bg-amber-100 p-3 text-amber-950">
-          {s.budget.remaining==='0'?'Daily budget exhausted.':'At least '+s.budget.warnPercent+'% of today’s budget is in use.'}
-          {' '}Orders that exceed the budget stay pending.</p>}
-      </section>}
       <section className="panel mt-8"><div className="row p-6"><h2>Recent rewards</h2><span className="muted">Latest 50 orders</span></div>
         {!data.recent.length?<p className="p-6">No orders recorded yet.</p>:<table><thead><tr>
           {['Order','Customer','Status','Time (UTC)','Transaction'].map(k=><th key={k}>{k}</th>)}
