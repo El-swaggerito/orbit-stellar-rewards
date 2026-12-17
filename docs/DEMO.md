@@ -14,6 +14,12 @@ For a live walkthrough, check which campaign the server uses. Show the [Stellar 
 
 Start a fresh demo. Click **How do rewards work?** in Shop. Choose **Demo order**, then **Place demo order**. Confirm the ₦3,100 order in Merchant. My rewards shows 2 AXRWD after choosing **Use demo wallet**. Leave the balance unclaimed. Place and approve **Small order** with the same wallet. Refresh the balance to show 6 AXRWD. The second order earned the 4 AXRWD repeat reward. To try a different first purchase, restart the demo and choose **Small order** (₦2,500, 1 AXRWD) or **Large order** (₦8,000, 3 AXRWD).
 
+## Daily budget guard
+
+Continue with the same demo wallet after the two approvals above. In **Merchant**, show the warning and **1 of 7 AXRWD left**. The shop has used 6 AXRWD, above the 80% warning threshold. Place another **Demo order**, refresh **Merchant** and click **Confirm**. The 4 AXRWD repeat reward would exceed the remaining 1 AXRWD. Show the message beside the retry button and the still-pending order. No new reward was issued.
+
+Say “Pending rewards count too, so quick approvals can’t spend the same budget twice. The merchant can retry after midnight UTC.” To show the customer limit separately, restart with `REWARD_DAILY_LIMIT=20 REWARD_PER_CUSTOMER_DAILY_LIMIT=5 npm run demo`. Approve a medium order, then try to approve a second order for the same wallet.
+
 ## Before recording
 
 Use the configured testnet servers from the [README](../README.md#how-to-run-one-command) with NEAR AI Cloud. The key-free walkthrough is a separate offline demo. Run the [tier setup](../README.md#reward-tiers) for the intended campaign first. Use a wallet with no previous confirmed shop orders for the 2 AXRWD example. Check that the campaign is active, the verifier is authorized, at least 2 AXRWD is available and the wallet has room under its lifetime cap. Fund the wallet with test XLM for fees and reserve. Note any existing claimable amount because a claim withdraws the whole campaign balance.

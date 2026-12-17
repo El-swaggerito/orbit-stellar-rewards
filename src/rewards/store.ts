@@ -11,7 +11,8 @@ export type Result = {
 export class ServiceError extends Error {
   constructor(message: string, readonly httpStatus = 409) { super(message); }
 }
-type Record = { expiresAt?: number; timestamp?: string; order: Order; result: Result };
+type Reservation = { timestamp?:string; reservedAmount?:string };
+type Record = Reservation & { expiresAt?: number; order: Order; result: Result };
 
 export class OrderStore {
   constructor(private readonly dir: string) { mkdirSync(dir, {recursive: true, mode: 0o700}); }
@@ -24,6 +25,7 @@ export class OrderStore {
       return {...row,timestamp,expiresAt:row.expiresAt ?? Math.ceil(Date.parse(timestamp)/1000)+180};
     });
   }
+  forDay(day:string){ return this.rows().filter(row=>row.timestamp.slice(0,10)===day); }
   pending(){ return this.rows().filter(row=>row.result.status==='pending'); }
   recent() {
     return this.rows().map(({order,result,timestamp})=>({
@@ -45,10 +47,10 @@ export class OrderStore {
     return row.result;
   }
   // A hard link publishes the complete record only if the destination does not exist.
-  reserve(order: Order, result: Result, expiresAt?:number): boolean {
+  reserve(order: Order, result: Result, expiresAt?:number, reservation?:Reservation): boolean {
     // Only the single serialized writer can replace a terminal failure.
     const retry=this.get(order)?.status==='failed';
-    const tmp = this.write(order, result, expiresAt);
+    const tmp = this.write(order, result, expiresAt,reservation);
     if(retry){renameSync(tmp,this.path(order));return true;}
     try { linkSync(tmp, this.path(order)); return true; }
     catch (e) {
@@ -57,12 +59,14 @@ export class OrderStore {
     } finally { unlinkSync(tmp); }
   }
   complete(order: Order, result: Result) {
-    renameSync(this.write(order, result), this.path(order));
+    // Settlement may happen after midnight. Charge the original approval day.
+    const prior=this.lookup(order.orderId);
+    renameSync(this.write(order, result,undefined,{timestamp:prior?.timestamp,reservedAmount:prior?.reservedAmount}), this.path(order));
     return result;
   }
-  private write(order: Order, result: Result, expiresAt?:number) {
+  private write(order: Order, result: Result, expiresAt?:number, reservation?:Reservation) {
     const tmp = join(this.dir, randomUUID() + '.tmp');
-    writeFileSync(tmp, JSON.stringify({order, result, expiresAt, timestamp:new Date().toISOString()}), {flag: 'wx', mode: 0o600, flush: true});
+    writeFileSync(tmp, JSON.stringify({order, result, expiresAt, reservedAmount:reservation?.reservedAmount, timestamp:reservation?.timestamp??new Date().toISOString()}), {flag: 'wx', mode: 0o600, flush: true});
     return tmp;
   }
 }

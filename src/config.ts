@@ -1,4 +1,5 @@
 import 'dotenv/config';
+import {budgetSettings} from './rewards/budget.js';
 import { StrKey } from '@stellar/stellar-sdk';
 import { z } from 'zod';
 
@@ -11,6 +12,7 @@ export const order = z.object({
 }).strict();
 export type Order = z.infer<typeof order>;
 export const settings = z.object({
+  ...budgetSettings.shape,
   STELLAR_NETWORK: z.literal('testnet'),
   WEB_ORIGIN: z.url().refine(v => new URL(v).origin === v).default('http://127.0.0.1:3000'),
   RPC_URL: z.url().refine(v => new URL(v).protocol === 'https:'),

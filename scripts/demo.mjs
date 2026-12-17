@@ -17,6 +17,12 @@ for(const [dir,bin] of [['.','typescript/bin/tsc'],['web','next/dist/bin/next']]
 }
 npm('.','run','build');
 process.env.ASSISTANT_PROVIDER='mock';
+const {budgetSettings}=await import('../dist/src/rewards/budget.js');
+const limits=budgetSettings.parse({
+  REWARD_DAILY_LIMIT:process.env.REWARD_DAILY_LIMIT??'7',
+  REWARD_PER_CUSTOMER_DAILY_LIMIT:process.env.REWARD_PER_CUSTOMER_DAILY_LIMIT??'7',
+  REWARD_DAILY_WARN_PERCENT:process.env.REWARD_DAILY_WARN_PERCENT
+});
 const {buildDemo,demoAddress}=await import('../dist/src/demo.js');
 const tmp=mkdtempSync(join(tmpdir(),'orbit-demo-'));
 const web=join(tmp,'web');
@@ -28,7 +34,7 @@ try{
     cpSync(join('web',file),join(web,file),{recursive:true});
   }
   symlinkSync(resolve('web/node_modules'),join(web,'node_modules'),'junction');
-  api=await buildDemo(process.env.STELLAR_NETWORK??'testnet',tmp,internalKey,webOrigin);
+  api=await buildDemo(process.env.STELLAR_NETWORK??'testnet',tmp,internalKey,webOrigin,limits);
   const backend=await api.listen({host:'127.0.0.1',port:0});
   const env=Object.fromEntries(['PATH','HOME','TMPDIR','TEMP','TMP','SystemRoot','USERPROFILE','LOCALAPPDATA'].filter(k=>process.env[k]).map(k=>[k,process.env[k]]));
   const options={

@@ -2,6 +2,8 @@
 
 Orbit helps small Nigerian merchants take food orders in chat and reward repeat customers. A customer picks items and connects a wallet. The server checks catalog prices, and only the merchant can approve an order for rewards. Axionvera records the allocation on Stellar testnet. The customer reviews and signs the claim in their own wallet.
 
+The merchant dashboard tracks daily reward spending and warns before the shop runs out. Orders that would exceed the shop or wallet limit stay pending for later approval.
+
 ## Screenshots
 
 | Shop | Merchant | Claim |
@@ -88,6 +90,7 @@ Customer /claim → wallet signs separately → claim allocated AXRWD
 
 - [Assistant](src/assistant/) and [catalog](catalog.json) implement provider selection, session history and the four permitted tools.
 - [Shop orders](src/orders.ts) and [Fastify routes](src/app.ts) validate prices and separate pending orders from merchant-only actions.
+- The [daily budget guard](src/rewards/budget.ts) checks campaign receipts inside the serialized approval queue before signing.
 - [Tier selection](src/rewards/tiers.ts) and [campaign setup](scripts/setup-tiers.mjs) share the validated reward rules.
 - [Signer adapters](src/signer/) and [rewards service](src/rewards/) manage verifier signing, persistent receipts, retries and [RPC reconciliation](src/rewards/reconcile.ts).
 - [Merchant setup](web/app/merchant/campaign-setup.tsx), [transaction checks](src/campaign.ts) and [practice campaigns](src/simulated-campaign.ts) keep signing in the merchant wallet.
@@ -109,6 +112,9 @@ Use Node 22.12+ for both terminals. Install with `npm ci` at the root and `npm c
 
 - Set a random `API_KEY` of at least 16 characters on both servers. Set a different `MERCHANT_PASSWORD` of at least 16 characters on the web server. Never expose them through public variables. Open `/merchant`, enter username `merchant` and the configured password, then select **Sign in**. Only the simulated demo shows a credentials panel. Use HTTPS outside loopback.
 - Set `WEB_ORIGIN=http://127.0.0.1:3001` on both servers and `BACKEND_URL=http://127.0.0.1:3080` on the web server. Use the exact browser origin.
+- Set `REWARD_DAILY_LIMIT` (default 100 AXRWD per campaign) and `REWARD_PER_CUSTOMER_DAILY_LIMIT` (default 20 AXRWD per wallet) in backend `.env`. Use nonnegative token amounts with up to seven decimals. Zero pauses approvals. `REWARD_DAILY_WARN_PERCENT` is an integer from 1 to 100 (default 80).
+- The budget resets at 00:00 UTC. Pending transactions reserve their tier amount on the approval day. Success counts once, failures release the reservation, and claiming never restores budget. Only receipts in this server’s campaign store count. Refresh Merchant to check the balance before retrying.
+- `npm run demo` uses 7 AXRWD for each limit and the same 80% warning. Set the three variables in the launching shell to override them. [Try the daily guard](docs/DEMO.md#daily-budget-guard).
 - Install the reward tiers above before accepting shop approvals. Configure a funded, registered testnet verifier and the matching campaign and token. The example public address gives no signing access. Leave `ASSISTANT_SECRET` blank for Stellar CLI identity `assistant`, or supply its matching server-side secret.
 - The default `openai_compatible` provider uses NEAR AI Cloud. Set `LLM_API_KEY` and `ASSISTANT_MODEL` in the backend only. The default URL is `https://cloud-api.near.ai/v1`. Missing live credentials or model return HTTP 503. Setting `ASSISTANT_PROVIDER=mock` alone replaces chat only and leaves real testnet actions enabled.
 - Run `npm start` at the root. In another terminal run `cd web && npm run build && npm start -- -p 3001`. Use [the recording guide](docs/DEMO.md) for the wallet flow.

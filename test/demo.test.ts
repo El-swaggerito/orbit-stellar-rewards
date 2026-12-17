@@ -57,3 +57,33 @@ it('explains the tiers and applies one repeat reward after a small simulated ord
     expect((await app.inject('/customers/'+demoAddress+'/rewards')).json().claimable).toBe('5');
   }finally{await app.close();rmSync(dir,{recursive:true})}
 });
+
+it('keeps a simulated order pending after a budget refusal and allows approval next UTC day',async()=>{
+  const {budgetSettings}=await import('../src/rewards/budget.js');
+  const dir=mkdtempSync(join(tmpdir(),'orbit-limit-'));
+  const headers={'x-api-key':randomUUID()};
+  const app=await buildDemo('testnet',dir,headers['x-api-key'],'http://127.0.0.1:3100',
+    budgetSettings.parse({REWARD_DAILY_LIMIT:'5',REWARD_DAILY_WARN_PERCENT:'40'}));
+  try{
+    vi.useFakeTimers({toFake:['Date']});
+    vi.setSystemTime(new Date('2026-12-17T23:59:59Z'));
+    const place=async()=>{
+      const sessionId=randomUUID();
+      const chat=async(message:string)=>(await app.inject({method:'POST',url:'/assistant/chat',
+        payload:{sessionId,message:message+'\nMy public rewards wallet is '+demoAddress}})).json();
+      await chat('Demo order');
+      return (await chat('Place demo order')).orderId;
+    };
+    const confirm=(id:string)=>app.inject({method:'POST',headers,url:'/merchant/orders/'+id+'/confirm'});
+    expect((await confirm(await place())).json().status).toBe('confirmed');
+    const id=await place();
+    const blocked=await confirm(id);
+    expect(blocked.statusCode).toBe(409);
+    expect(blocked.json()).toMatchObject({budgetLimit:'shop',error:expect.stringContaining('3 AXRWD left')});
+    expect((await app.inject({url:'/merchant/orders',headers})).json()).toContainEqual(
+      expect.objectContaining({id,status:'pending_merchant'}));
+    expect((await app.inject('/campaign/summary')).json()).toMatchObject({allocated:'2',budget:{remaining:'3',warning:true}});
+    vi.setSystemTime(new Date('2026-12-18T00:00:00Z'));
+    expect((await confirm(id)).json()).toMatchObject({status:'confirmed',reward:{rewardAmount:'4'}});
+  }finally{vi.useRealTimers();await app.close();rmSync(dir,{recursive:true})}
+});

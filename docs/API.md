@@ -16,10 +16,10 @@ The single server limits the shared account to five failed attempts per rolling 
 | --- | --- | --- |
 | GET /health | Public | Liveness check |
 | POST /assistant/chat | Public | Send `{sessionId,message}`. Returns a reply and an optional order ID. Missing live model settings return 503. |
-| GET /campaign/summary | Public | Campaign name, status, Unix start and end times, cap, funded, allocated, claimed and unused balances. Also available at /campaigns/summary. |
+| GET /campaign/summary | Public | Campaign name, status, Unix start and end times, cap, funded, allocated, claimed and unused balances. Includes a `budget` object with UTC day, limit, used, remaining, warnPercent and warning. Also available at /campaigns/summary. |
 | GET /customers/:address/rewards | Public | Claimable and lifetime earned as decimal AXRWD strings |
 | GET /merchant/orders | x-api-key | Shop orders, newest first |
-| POST /merchant/orders/:id/confirm | x-api-key | Approve a saved order with a wallet. Uses the order ID as the merchant reference. |
+| POST /merchant/orders/:id/confirm | x-api-key | Approve a saved order with a wallet. Uses the order ID as the merchant reference. A budget refusal returns HTTP 409 with `error` and `budgetLimit` (shop or customer). The order remains pending. |
 | POST /merchant/orders/:id/reject | x-api-key | Reject an undecided order without allocating a reward |
 | GET /rewards/recent | x-api-key | Up to 50 recent reward records, with timestamps and transaction hashes when available |
 | GET /orders/:orderId | x-api-key | Reward attempt, customer, milestone, status, hash and amount. Returns 404 before an attempt exists. |

@@ -9,6 +9,7 @@ import rateLimit from '@fastify/rate-limit';
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { address, order } from './config.js';
 import type { RewardsService } from './rewards/index.js';
+import {BudgetError} from './rewards/budget.js';
 import { ServiceError } from './rewards/store.js';
 
 const digest = (s: string) => createHash('sha256').update(s).digest();
@@ -17,6 +18,7 @@ export async function buildApp(service: Pick<RewardsService,'confirmOrder'|'getC
   await app.register(cors, {origin:[origin], methods:['GET','POST'], allowedHeaders:['Content-Type','x-api-key']});
   await app.register(rateLimit, {max: 60, timeWindow: '1 minute'});
   app.setErrorHandler((error: Error & {statusCode?: number}, _request, reply) => {
+    if (error instanceof BudgetError) return reply.code(409).send({error:error.message,budgetLimit:error.scope});
     if (error instanceof ServiceError) return reply.code(error.httpStatus).send({error:error.message});
     const status = error.statusCode ?? 502;
     if (status === 429) return reply.code(429).send({error:'Rate limit exceeded'});

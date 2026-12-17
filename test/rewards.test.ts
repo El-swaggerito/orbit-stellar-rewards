@@ -1,3 +1,4 @@
+import {budgetSettings} from '../src/rewards/budget.js';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -14,7 +15,7 @@ const signer = new EnvSecretSigner(key.publicKey(), key.secret());
 const order = {orderId:'o-1', customerAddress:Keypair.random().publicKey(), milestone:'order_confirmed'};
 const dirs: string[] = [];
 afterEach(() => { for (const dir of dirs.splice(0)) rmSync(dir, {recursive:true}); });
-function fixture() {
+function fixture(daily="100",customer="20") {
   const dir = mkdtempSync(join(tmpdir(), 'rewards-'));
   dirs.push(dir);
   const tx = new TransactionBuilder(new Account(signer.address,'1'), {fee:'100',networkPassphrase:Networks.TESTNET})
@@ -27,8 +28,9 @@ function fixture() {
     hash:Buffer.from(tx.hash()).toString('hex'),status:'success',raw:{returnValue:nativeToScVal(20000000n,{type:'i128'})}
   });
   const make = () => new RewardsService(2n, {getCampaign:vi.fn(),availableUnusedFunds:vi.fn(),claimableReward:async()=>100000000n,agentTotalEarned:async()=>100000001n},
-    {prepareVerifyAndAllocateReward:prepare,submitSignedTransaction:submit}, signer, new OrderStore(dir));
-  return {service:make(), make, prepare, submit};
+    {prepareVerifyAndAllocateReward:prepare,submitSignedTransaction:submit}, signer, new OrderStore(dir),undefined,
+      budgetSettings.parse({REWARD_DAILY_LIMIT:daily,REWARD_PER_CUSTOMER_DAILY_LIMIT:customer}));
+  return {service:make(), make, prepare, submit,store:new OrderStore(dir)};
 }
 describe('order rewards', () => {
   it('serializes duplicates, persists the response and rejects changed payloads', async () => {
@@ -109,4 +111,62 @@ it('refuses unknown milestones before preparation or signing',async()=>{
   await expect(service.confirmOrder({...order,milestone:'unknown'})).rejects.toThrow('Unknown milestone');
   expect(prepare).not.toHaveBeenCalled();
   expect(submit).not.toHaveBeenCalled();
+});
+
+describe('daily reward budget',()=>{
+  afterEach(()=>vi.useRealTimers());
+  const medium={...order,milestone:'order_medium'};
+  const other={...medium,orderId:'other',customerAddress:Keypair.random().publicKey()};
+  it('allows under and exactly at limit, counts a replay once and blocks before preparation',async()=>{
+    const {service,prepare}=fixture('4');
+    await service.confirmOrder(medium);
+    expect(service.budget.summary()).toMatchObject({used:'2',remaining:'2',warning:false});
+    await service.confirmOrder(other);
+    await service.confirmOrder(medium);
+    expect(service.budget.summary()).toMatchObject({used:'4',remaining:'0',warning:true});
+    await expect(service.confirmOrder({...medium,orderId:'third'})).rejects.toThrow('Shop daily');
+    expect(prepare).toHaveBeenCalledTimes(2);
+    expect(service.orderStatus('third')).toBeUndefined();
+  });
+  it('checks wallet limits independently with seven decimal places',async()=>{
+    const {service}=fixture('10','3.9999999');
+    await service.confirmOrder(medium);
+    await expect(service.confirmOrder({...medium,orderId:'second'})).rejects.toThrow('Customer daily');
+    expect((await service.confirmOrder(other)).status).toBe('rewarded');
+  });
+  it('serializes concurrent wallets, persists pending usage and releases a failed reservation',async()=>{
+    const {service,make,submit,store,prepare}=fixture('2');
+    submit.mockRejectedValueOnce(new Error('timeout'));
+    const [first,second]=await Promise.allSettled([service.confirmOrder(medium),service.confirmOrder(other)]);
+    expect(first).toMatchObject({status:'fulfilled',value:{status:'pending'}});
+    expect(second.status).toBe('rejected');
+    expect(prepare).toHaveBeenCalledTimes(1);
+    const restarted=make();
+    await expect(restarted.confirmOrder(other)).rejects.toThrow('Shop daily');
+    store.complete(medium,{...store.get(medium)!,status:'failed'});
+    expect((await restarted.confirmOrder(other)).status).toBe('rewarded');
+  });
+  it('resets at UTC midnight even when a pending receipt settles the next day',async()=>{
+    vi.useFakeTimers({toFake:['Date']});
+    vi.setSystemTime(new Date('2026-12-18T23:59:59Z'));
+    const {service,store,submit}=fixture('2');
+    submit.mockRejectedValueOnce(new Error('timeout'));
+    const pending=await service.confirmOrder(medium);
+    expect(service.budget.summary().remaining).toBe('0');
+    vi.setSystemTime(new Date('2026-12-19T00:00:00Z'));
+    store.complete(medium,{...pending,status:'rewarded'});
+    expect(service.budget.summary().remaining).toBe('2');
+    await service.confirmOrder(other);
+    expect(service.budget.summary().remaining).toBe('0');
+  });
+  it('includes more than 50 receipts, warns at 80% and excludes duplicates',()=>{
+    const {store,service}=fixture('65');
+    for(let i=0;i<53;i++)store.reserve({...medium,orderId:String(i)},
+      {status:i===52?'already_rewarded':'rewarded',rewardAmount:'1',txHash:null});
+    expect(service.budget.summary()).toMatchObject({used:'52',remaining:'13',warning:true,warnPercent:80});
+  });
+  it('rejects invalid precision, negative limits and invalid warnings',()=>{
+    for(const input of [{REWARD_DAILY_LIMIT:'0.00000001'},{REWARD_PER_CUSTOMER_DAILY_LIMIT:'-1'},
+      {REWARD_DAILY_WARN_PERCENT:'101'}])expect(budgetSettings.safeParse(input).success).toBe(false);
+  });
 });
