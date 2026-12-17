@@ -39,6 +39,7 @@ export function simulatedCampaign(network:string,merchant:string):CampaignSetup{
       const {data}=issued;
       const campaignId='campaignId' in data?data.campaignId:String(campaigns.size+3);
       if(step==='create'){
+        if(campaigns.size>=200)throw new ServiceError('Demo campaigns full. Try after the daily reset.',429);
         const {name,endTime,perCustomerCap}=inputs.create.parse(data);
         campaigns.set(campaignId,{owner:merchant,name,endTime,cap:perCustomerCap,funded:0,tiers:new Set(),registered:false});
       }else{

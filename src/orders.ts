@@ -1,5 +1,5 @@
 import {createHash,randomUUID} from 'node:crypto';
-import {mkdirSync,readFileSync,readdirSync,renameSync,writeFileSync} from 'node:fs';
+import {mkdirSync,readFileSync,readdirSync,renameSync,unlinkSync,writeFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {z} from 'zod';
 import {ServiceError,type Result} from './rewards/store.js';
@@ -26,7 +26,7 @@ const owner=(session:string)=>createHash('sha256').update(session).digest('hex')
 export class ShopStore {
   private readonly wallets=new Set<string>();
   private readonly active=new Set<string>();
-  constructor(private dir:string){mkdirSync(dir,{recursive:true,mode:0o700})}
+  constructor(private dir:string,private readonly capacity=Infinity){mkdirSync(dir,{recursive:true,mode:0o700})}
   private write(row:Row){
     const tmp=join(this.dir,randomUUID()+'.tmp');
     writeFileSync(tmp,JSON.stringify(row),{mode:0o600,flag:'wx',flush:true});
@@ -52,6 +52,15 @@ export class ShopStore {
     });
     const order:ShopOrder={...data,items,id:'shop-'+randomUUID(),createdAt:new Date().toISOString(),
       status:'pending_merchant',customerWalletAddress:wallet,total:items.reduce((sum,i)=>sum+i.price*i.quantity,0)};
+    if(Number.isFinite(this.capacity)){
+      const rows=this.list();
+      const count=rows.length-this.capacity+1;
+      if(count>0){
+        const expired=rows.reverse().filter(o=>!this.active.has(o.id)).slice(0,count);
+        if(expired.length<count)throw new ServiceError('Shop busy. Try again shortly.',503);
+        for(const o of expired)unlinkSync(join(this.dir,o.id+'.json'));
+      }
+    }
     this.write({owner:owner(session),order});
     return order;
   }

@@ -1,0 +1,16 @@
+services:
+  - type: web
+    name: orbit-simulated-demo
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /health
+    autoDeployTrigger: "off"
+    envVars:
+      - key: ASSISTANT_PROVIDER
+        value: mock
+      - key: STELLAR_NETWORK
+        value: testnet
+      - key: TRUST_PROXY_HOPS
+        value: "1"

@@ -9,7 +9,7 @@ import {ShopStore} from '../dist/src/orders.js';
 
 const settings={...parse(readFileSync('.env.example')),...(existsSync('.env')?parse(readFileSync('.env')):{}),...process.env};
 const {CAMPAIGN_CONTRACT_ID:contract,CAMPAIGN_ID:id}=settings;
-const wallet=settings.DEMO_WALLET_ADDRESS||'GBXE7P5XYJEI555XT272N35VXIROLNSCEXQ3EEAGNVCAHWJT6ADVAELC';
+const wallet=settings.DEMO_WALLET_ADDRESS||StrKey.encodeEd25519PublicKey(Buffer.alloc(32,42));
 if(settings.STELLAR_NETWORK!=='testnet'||!StrKey.isValidContract(contract)||!(/^[1-9][0-9]*$/).test(id)||
    !StrKey.isValidEd25519PublicKey(wallet))throw Error('Invalid testnet demo settings');
 const git=(...args)=>execFileSync('git',args,{encoding:'utf8'});
@@ -38,8 +38,8 @@ for(const dir of [orders,receipts]){
 }
 const staging=mkdtempSync(join('data','seed-'));
 const store=new ShopStore(staging);
-for(const [name,item,quantity] of [['Ada','jollof',1],['Tunde','chicken',2]]){
-  store.create(randomUUID(),{customerName:name+' Demo',customerContact:name.toLowerCase()+'@example.test',
+for(const [name,item,quantity] of [['Sample A','jollof',1],['Sample B','chicken',2]]){
+  store.create(randomUUID(),{customerName:name,customerContact:'Sample contact',
     items:[{id:item,quantity},{id:'zobo',quantity:1}]},wallet);
 }
 const archive=join(directory('backups'),randomUUID());

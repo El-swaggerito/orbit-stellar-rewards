@@ -1,4 +1,4 @@
-// Only the local demo launcher imports this adapter. The live server always uses connect().
+// Both demo launchers use this adapter. The live server always uses connect().
 import {simulatedCampaign} from './simulated-campaign.js';
 import {randomUUID} from 'node:crypto';
 import {join} from 'node:path';
@@ -72,8 +72,8 @@ export function simulatedRewards(network:string, dir:string, limits=budgetSettin
   return {service,claims};
 }
 
-export function buildDemo(network:string,dir:string,internalKey:string,origin:string, limits=budgetSettings.parse({})){
+export function buildDemo(network:string,dir:string,internalKey:string,origin:string, limits=budgetSettings.parse({}), hosted=false){
   const {service,claims}=simulatedRewards(network,dir,limits);
-  return buildApp(service,internalKey,origin,claims,new ShopStore(join(dir,'orders')),selectModel({ASSISTANT_PROVIDER:'mock'}),
-    simulatedCampaign(network,demoAddress));
+  return buildApp(service,internalKey,origin,claims,new ShopStore(join(dir,'orders'),hosted?200:Infinity),selectModel({ASSISTANT_PROVIDER:'mock'}),
+    simulatedCampaign(network,demoAddress),hosted?demoAddress:undefined);
 }

@@ -13,10 +13,10 @@ import {BudgetError} from './rewards/budget.js';
 import { ServiceError } from './rewards/store.js';
 
 const digest = (s: string) => createHash('sha256').update(s).digest();
-export async function buildApp(service: Pick<RewardsService,'confirmOrder'|'getCustomerRewards'|'summary'|'recent'> & Partial<Pick<RewardsService,'orderStatus'>>, apiKey: string, origin = 'http://127.0.0.1:3000', claims?:Pick<Claims,'prepare'|'submit'>, shop?:ShopStore, model?:Model, setup?:CampaignSetup) {
+export async function buildApp(service: Pick<RewardsService,'confirmOrder'|'getCustomerRewards'|'summary'|'recent'> & Partial<Pick<RewardsService,'orderStatus'>>, apiKey: string, origin = 'http://127.0.0.1:3000', claims?:Pick<Claims,'prepare'|'submit'>, shop?:ShopStore, model?:Model, setup?:CampaignSetup, hostedWallet?:string) {
   const app = Fastify({bodyLimit: 65536});
   await app.register(cors, {origin:[origin], methods:['GET','POST'], allowedHeaders:['Content-Type','x-api-key']});
-  await app.register(rateLimit, {max: 60, timeWindow: '1 minute'});
+  await app.register(rateLimit, {max: hostedWallet?600:60, timeWindow: '1 minute'});
   app.setErrorHandler((error: Error & {statusCode?: number}, _request, reply) => {
     if (error instanceof BudgetError) return reply.code(409).send({error:error.message,budgetLimit:error.scope});
     if (error instanceof ServiceError) return reply.code(error.httpStatus).send({error:error.message});
@@ -66,7 +66,7 @@ export async function buildApp(service: Pick<RewardsService,'confirmOrder'|'getC
     });
   }
   if(shop){
-    const chat=new Chat(model,{create:shop.create.bind(shop),status:shop.status.bind(shop)},
+    const chat=new Chat(model,{create:(session,input,wallet)=>shop.create(session,input,hostedWallet??wallet),status:shop.status.bind(shop)},
       async wallet=>({claimable:(await service.getCustomerRewards(wallet)).claimable}));
     app.post('/assistant/chat',async(req,reply)=>{
       const body=chatBody.safeParse(req.body);
