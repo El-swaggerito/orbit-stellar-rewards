@@ -15,6 +15,11 @@ The merchant dashboard tracks daily reward spending and warns before the shop ru
 | ![Amaka’s Kitchen chat shows a ₦3,100 jollof rice and zobo order awaiting merchant approval](docs/screenshots/shop.png) | ![Merchant dashboard with a pending ₦3,100 order and Confirm and Reject buttons](docs/screenshots/merchant.png) | ![Connected demo wallet with 6 AXRWD ready to claim](docs/screenshots/claim.png) |
 | Customer orders in chat; the AI only creates a pending order | Merchant reviews and approves or rejects | Customer claims the reward |
 
+| Daily budget | Blocked approval | Campaign setup |
+| --- | --- | --- |
+| ![Daily budget warning with 1 of 7 AXRWD left and one order awaiting approval](docs/screenshots/budget.png) | ![Merchant dashboard showing a pending order and a retry button after the budget blocked approval](docs/screenshots/budget-blocked.png) | ![Campaign setup at step 5 of 7 with creation, funding and two reward tiers marked Simulated](docs/screenshots/wizard.png) |
+| Daily reward budget guard: approvals stop at the limit and stay pending | The merchant can retry the pending order later | Campaign setup wizard |
+
 ## Quick start
 
 Use **Node 22.12 or newer** with npm for both projects. Node 22 LTS is the reference runtime. A first run needs internet access to install dependencies. No wallet extension, Stellar identity, API credentials or environment files are required.
@@ -31,7 +36,7 @@ Wait for Next.js to report **Ready**. The launcher installs missing dependencies
 2. [Merchant](http://127.0.0.1:3100/merchant) — On the sign-in page, select **Fill demo credentials**, then **Sign in**. Check the sample order and choose **Confirm**. Accept the prompt to allocate 2 simulated AXRWD. Use **Sign out** when finished.
 3. [My rewards](http://127.0.0.1:3100/claim) — Choose **Use demo wallet**, then **Claim 2 AXRWD**. The available amount drops to zero and lifetime earnings stay at 2. Refresh the merchant page to see the claimed total.
 
-Press **Ctrl+C** to stop. The demo keeps its web build and order data in a temporary folder. It uses scripted replies, a simulated writer restricted to testnet configuration and a local claim receipt. No transactions leave your computer. The fixed demo login is public and must never be reused for a live deployment.
+Press **Ctrl+C** to stop. The demo keeps its web build and order data in a temporary folder. It uses scripted replies, a simulated writer restricted to testnet configuration and a local claim receipt. No transactions leave your computer. The fixed demo login is public and must never be reused for a live deployment. For a terminal-only walkthrough, run `npm ci` followed by `npm run demo:chat`.
 
 [Three-minute recording script](docs/DEMO.md) · [API](docs/API.md) · [Reconciliation](docs/RECONCILIATION.md) · [Security notes](SECURITY_NOTES.md)
 
@@ -63,14 +68,6 @@ Sign in at **Merchant → Campaign setup**. Connect the campaign owner’s funde
 In `npm run demo`, choose **Use demo merchant wallet**. All seven approvals are simulated and the practice campaign stays separate from the demo shop. Live setup also leaves the running shop unchanged. Set `CAMPAIGN_ID` on the backend and restart to select a completed campaign. Startup identifies missing, disabled or incorrectly priced tiers.
 
 The CLI example uses campaign **3**, funded with **200 AXRWD** and capped at **50 AXRWD per customer**. The merchant signed setup transactions with the Stellar CLI keystore. The first chat purchase (₦3,100) earned 2 AXRWD under `order_medium`. Campaign **4** (Weeken rewards) was created through the browser wizard and funded with 100 AXRWD. See the [receipts](#contract-ids-and-transaction-hashes).
-
-## Features in action
-
-![Daily reward budget warning with 1 of 7 AXRWD left and one order awaiting approval](docs/screenshots/budget.png)
-*Daily reward budget guard: approvals stop at the limit and stay pending.* [See the blocked approval and retry button](docs/screenshots/budget-blocked.png)
-
-![Campaign setup at step 5 of 7 with creation, funding and two reward tiers marked Simulated](docs/screenshots/wizard.png)
-*Campaign setup wizard*
 
 ## Live architecture
 
@@ -114,11 +111,7 @@ The public npm lookup for `@axionvera/core` returned E404. The file dependency i
 - Archive SHA-256: `89058a2c9db9d94640458ef89e61da38c9ea442fb9801584b3e66db9e327b915`
 - The backend retains its tested Stellar SDK 15.1.0 override. See [security notes](SECURITY_NOTES.md) for outstanding dependency risks and the planned migration.
 
-## How to run (one command)
-
-For the isolated local walkthrough use `npm run demo`. For a terminal-only walkthrough after `npm ci`, use `npm run demo:chat`.
-
-### Optional live testnet setup
+## Optional live testnet setup
 
 Use Node 22.12+ for both terminals. Install with `npm ci` at the root and `npm ci --prefix web`. Copy `.env.example` to `.env` and `web/.env.example` to `web/.env.local`. Keep both files private.
 
@@ -197,7 +190,6 @@ Stellar testnet campaigns 1 through 4 share the same contract. Each allocation b
 ## Known limitations
 
 - Mock chat follows a fixed demo script. Offline tests simulate model responses, reward submission and wallet interactions. See [live verification](#live-verification) for real provider and testnet runs.
-
 - Testnet only. Campaigns 3 and 4 expire on January 15, 2027 at 13:23:16 and 23:59:59 UTC respectively. Contract state may disappear after testnet resets.
 - Keep the data directory on persistent local storage. This is a single-instance service with an in-memory rate limit and a local filesystem supporting hard links. Separate instances without shared state cannot enforce the same order ID across different milestones.
 - Merchant login uses one shared password. Five failed sign-ins in a minute temporarily block the shared account on this server. Signed sessions expire after eight hours. There are no individual staff accounts or customer notifications. Customers must revisit the shop or rewards page for updates.
