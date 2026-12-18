@@ -1,14 +1,15 @@
 # Orbit · Stellar Order Rewards
 
-**[Hosted demo (Simulated mode)](https://orbit-simulated-demo.onrender.com/shop)** · [Merchant dashboard](https://orbit-simulated-demo.onrender.com/merchant) · [Customer rewards](https://orbit-simulated-demo.onrender.com/claim) · [Deployment guide](docs/DEPLOY.md)
+**[Hosted demo (Simulated mode)](https://orbit-simulated-demo.onrender.com/)** · [Merchant dashboard](https://orbit-simulated-demo.onrender.com/merchant) · [Customer rewards](https://orbit-simulated-demo.onrender.com/claim) · [Deployment guide](docs/DEPLOY.md)
 
-Place a demo order in the shop. On the merchant sign-in page, select **Fill demo credentials**, then **Sign in** to approve it. Open **Customer rewards** to claim the simulated reward. Demo data resets daily. After inactivity, the first visit may take a minute.
+Select **Try the demo** and place an order in the shop. On the merchant sign-in page, select **Fill demo credentials**, then **Sign in** to approve it. Open **Customer rewards** to claim the simulated reward. Demo data resets daily. After inactivity, the first visit may take a minute.
 
 Orbit helps small Nigerian merchants take food orders in chat and reward repeat customers. A customer picks items and connects a wallet. The server checks catalog prices, and only the merchant can approve an order for rewards. Axionvera records the allocation on Stellar testnet. The customer reviews and signs the claim in their own wallet.
 
 The merchant dashboard tracks daily reward spending and warns before the shop runs out. Orders that would exceed the shop or wallet limit stay pending for later approval.
 
 ## Screenshots
+![Orbit homepage shows how a ₦3,100 chat order earns 2 AXRWD after merchant approval](docs/screenshots/landing.png)
 
 | Shop | Merchant | Claim |
 | --- | --- | --- |
@@ -30,7 +31,7 @@ cd orbit-stellar-rewards
 npm run demo
 ```
 
-Wait for Next.js to report **Ready**. The launcher installs missing dependencies, builds both apps and prints the local merchant login. Use the exact host below. Every page shows **Simulated mode** in the footer.
+Wait for Next.js to report **Ready**. The launcher installs missing dependencies, builds both apps and prints the local merchant login. Open the [Orbit homepage](http://127.0.0.1:3100/) and select **Try the demo**. Every page shows **Simulated mode** in the footer.
 
 1. [Shop](http://127.0.0.1:3100/shop) — Choose **Show the menu**, **Demo order**, then **Place demo order**. One jollof and one zobo cost ₦3,100. A sample wallet is connected automatically.
 2. [Merchant](http://127.0.0.1:3100/merchant) — On the sign-in page, select **Fill demo credentials**, then **Sign in**. Check the sample order and choose **Confirm**. Accept the prompt to allocate 2 simulated AXRWD. Use **Sign out** when finished.
@@ -96,7 +97,7 @@ Customer /claim → wallet signs separately → claim allocated AXRWD
 **Inherited.** [Axionvera Network](https://github.com/Axionvera/axionvera-network) supplies the deployed campaign contract, fixed milestone rules, verifier authorization, reward caps, duplicate protection and claims. [Axionvera SDK](https://github.com/Axionvera/axionvera-sdk) supplies the typed campaign reader and writer, transaction preparation, submission, polling and error codes.
 
 **Built here**
-
+- The [homepage](web/app/landing/) explains merchant approval and uses [shared links](web/lib/public-links.ts) for testnet evidence.
 - [Assistant](src/assistant/) and [catalog](catalog.json) implement provider selection, session history and the four permitted tools.
 - [Shop orders](src/orders.ts) and [Fastify routes](src/app.ts) validate prices and separate pending orders from merchant-only actions.
 - The [daily budget guard](src/rewards/budget.ts) checks campaign receipts inside the serialized approval queue before signing.
