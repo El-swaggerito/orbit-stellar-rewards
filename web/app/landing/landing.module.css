@@ -79,4 +79,4 @@ ol.cards li::before {
   }
 }
 @keyframes revolve { to { transform: rotate(345deg); } }
-@keyframes arrive { from { opacity: .45; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+@keyframes arrive { from { opacity: .96; transform: translateY(12px); } to { opacity: 1; transform: none; } }

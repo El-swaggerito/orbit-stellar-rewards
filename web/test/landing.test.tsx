@@ -71,3 +71,9 @@ it('only enables ring and scroll animations when motion is welcome', () => {
   expect(motion).toContain('animation: arrive');
   expect(css.replace(motion, '')).not.toMatch(/animation\s*:/);
 });
+
+it('keeps text readable before a section scrolls into view', () => {
+  const css = readFileSync('app/landing/landing.module.css', 'utf8');
+  const opacity = css.match(/@keyframes arrive\s*\{\s*from\s*\{\s*opacity:\s*([\d.]+)/);
+  expect(Number(opacity?.[1])).toBeGreaterThanOrEqual(0.96);
+});
